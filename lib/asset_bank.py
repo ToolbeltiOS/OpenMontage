@@ -76,7 +76,69 @@ def api(params: dict) -> dict:
     raise RuntimeError("unreachable")
 
 
+#: A category with more files than this is not a subject, it is a
+#: catalogue. `Category:Card catalogs` holds 25,734 files; on 2026-12-16 the
+#: bakumatsu assets stage walked into it at 17:26 and was still there when
+#: the wall cap killed the stage at 17:52 — twenty-six minutes, no log line,
+#: and the bank stopped at 7 of 11 subjects. At 500 files a page and
+#: MIN_INTERVAL seconds between calls that listing alone is over two and a
+#: half minutes before its six subcategories are touched, and nothing in it
+#: was ever going to be an on-term Japanese manuscript. The 2026-11-20
+#: pearl-harbor stage lost its whole cap to subject 1 of 10 of the same
+#: build. So: measured first, skipped loudly, never walked.
+CATEGORY_FILE_CEILING = 5000
+
+#: Sizes already measured this process. A size costs an API call and the
+#: throttle makes every call three seconds, so asking twice is three
+#: seconds nobody gets back.
+_category_sizes: dict[str, int] = {}
+
+
+def category_sizes(categories: list[str]) -> dict[str, int]:
+    """How many files each category holds, batched.
+
+    `prop=categoryinfo` answers for up to 50 titles in ONE call, which is
+    what keeps the ceiling cheap: a subject's whole category list is
+    measured in a single request rather than one per category.
+    """
+    want = [c for c in dict.fromkeys(categories) if c not in _category_sizes]
+    for start in range(0, len(want), 50):
+        batch = want[start:start + 50]
+        data = api({"action": "query", "prop": "categoryinfo",
+                    "titles": "|".join(batch)})
+        pages = (data.get("query") or {}).get("pages") or []
+        if isinstance(pages, dict):                 # formatversion 1 shape
+            pages = list(pages.values())
+        seen = set()
+        for page in pages:
+            title = page.get("title") or ""
+            info = page.get("categoryinfo") or {}
+            _category_sizes[title] = int(info.get("files") or 0)
+            seen.add(title)
+        # A title the API did not answer for (missing, normalised away) is
+        # recorded as 0 rather than asked for again on the next call.
+        for title in batch:
+            _category_sizes.setdefault(title, 0)
+    return {c: _category_sizes.get(c, 0) for c in categories}
+
+
+def category_size(category: str) -> int:
+    if category not in _category_sizes:
+        category_sizes([category])
+    return _category_sizes.get(category, 0)
+
+
 def category_files(category: str, descend: bool = True) -> list[str]:
+    # THE CEILING, BEFORE THE WALK. One call to measure, and a category over
+    # the ceiling costs exactly that one call: it is reported by name and
+    # size and never paged through. See CATEGORY_FILE_CEILING.
+    size = category_size(category)
+    if size > CATEGORY_FILE_CEILING:
+        print(f"    SKIPPED {category}: {size} files, over the "
+              f"{CATEGORY_FILE_CEILING} ceiling — a catalogue, not a "
+              f"subject; not walked", flush=True)
+        return []
+
     titles, subcats = [], []
     cont = {}
     while True:

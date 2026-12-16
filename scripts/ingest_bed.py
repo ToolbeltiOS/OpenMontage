@@ -343,18 +343,86 @@ def intake_record(project_dir: Path, out_dir: Path, rows: list[dict],
     new = [r for r in written if r["track"] not in known_before]
     old_ = [r for r in written if r["track"] in known_before]
     path = artifacts / "bed_intake.json"
-    path.write_text(json.dumps({
-        "what": "The beds this film added to the shared library.",
+
+    # ── THIS FILE IS CUMULATIVE, AND THAT IS NOT A CONVENIENCE ───────────
+    #
+    # `known_before` is read from the library manifest at the START OF THIS
+    # RUN, so a bed this film already fetched is, on any later run, "already
+    # in the library" — which is correct, and which used to mean a
+    # re-entered stage rewrote this file with `new_to_the_library: []` and
+    # un-recorded work that was done.
+    #
+    # The shape that produced it, 2026-12-16: the bakumatsu assets stage
+    # fetched three beds, taking the shared library from two to five, and
+    # was then killed by its wall cap with the bank unfinished. The beds
+    # were done; the next run of the stage, re-ingesting the same three
+    # candidates still sitting in assets/music/candidates/, would have
+    # written an empty record and the reconciler would have refused the
+    # hand-off for want of two new beds the library already held.
+    #
+    # So a prior record is merged rather than replaced. What it is NOT is
+    # append-only: a bed is carried forward only if it is STILL IN THE
+    # LIBRARY. A record that survives the deletion of the file it describes
+    # is how a checkpoint comes to claim something nobody can play.
+    in_library_now = {b["track"] for b
+                      in json.loads((out_dir / MANIFEST).read_text())
+                      .get("beds", [])
+                      if isinstance(b, dict) and "track" in b} \
+        if (out_dir / MANIFEST).exists() else set()
+
+    prior: dict = {}
+    if path.exists():
+        try:
+            prior = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            prior = {}
+
+    fresh = {r["track"]: {k: r[k] for k
+                          in ("track", "source", "seconds", "hole_db",
+                              "sha256") if k in r} for r in new}
+    carried = {row["track"]: row
+               for row in (prior.get("new_to_the_library") or [])
+               if isinstance(row, dict) and row.get("track")
+               and row["track"] in in_library_now}
+    dropped = [row.get("track") for row
+               in (prior.get("new_to_the_library") or [])
+               if isinstance(row, dict) and row.get("track")
+               and row["track"] not in in_library_now]
+
+    merged_new = {**carried, **fresh}          # a fresh row wins on a repeat
+    merged_old = sorted({*(prior.get("already_in_the_library") or []),
+                         *(r["track"] for r in old_)}
+                        - set(merged_new))
+    merged_refused = list({
+        (row.get("source"), row.get("why")): row
+        for row in [*(prior.get("refused") or []),
+                    *({"source": r.get("source"), "why": r["refused"]}
+                      for r in rows if "refused" in r)]
+        if isinstance(row, dict)}.values())
+
+    payload = {
+        "what": "The beds this film added to the shared library. Cumulative "
+                "across every run of the assets stage for this film: a "
+                "re-entered stage adds to this record and cannot empty it, "
+                "but a bed that has left the library is dropped from it.",
         "library": str(out_dir),
         "ingested_utc": datetime.now(timezone.utc).isoformat(
             timespec="seconds"),
-        "new_to_the_library": [
-            {k: r[k] for k in ("track", "source", "seconds", "hole_db",
-                               "sha256") if k in r} for r in new],
-        "already_in_the_library": [r["track"] for r in old_],
-        "refused": [{"source": r.get("source"), "why": r["refused"]}
-                    for r in rows if "refused" in r],
-    }, indent=1) + "\n")
+        "new_to_the_library": list(merged_new.values()),
+        "already_in_the_library": merged_old,
+        "refused": merged_refused,
+    }
+    if prior:
+        payload["runs"] = (prior.get("runs") or 1) + 1
+        if dropped:
+            payload["dropped_no_longer_in_the_library"] = dropped
+    for key, value in prior.items():
+        # Anything a stage recorded here that this function does not author
+        # — the 2026-12-16 blocker record, a shortlist, a licence refusal
+        # list — survives an ingest run.
+        if key not in payload:
+            payload[key] = value
+    path.write_text(json.dumps(payload, indent=1) + "\n")
     return path
 
 
