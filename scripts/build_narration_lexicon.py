@@ -82,7 +82,7 @@ def guides(sections: list[dict]) -> dict[str, str]:
     return out
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
     ap.add_argument("--sections", nargs="*", default=[])
@@ -91,12 +91,15 @@ def main() -> int:
     ap.add_argument("--model", default="base.en", help="faster-whisper model")
     ap.add_argument("--out", default=None,
                     help="default: projects/<film>/artifacts/lexicon.json")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     project = ROOT / "projects" / args.project
     script = json.loads((project / "artifacts" / "script.json").read_text())
     work = project / "artifacts" / "_lexicon_probe"
     work.mkdir(parents=True, exist_ok=True)
+
+    out_path = Path(args.out) if args.out \
+        else project / "artifacts" / "lexicon.json"
 
     sections = narration_text(script, args.sections)
     if not sections:
@@ -106,8 +109,38 @@ def main() -> int:
 
     shared = json.loads(SHARED.read_text()) if SHARED.exists() else {"entries": []}
     already = {e["word"].lower() for e in shared.get("entries", [])}
-    todo = [n for n in names if n.lower() not in already]
+
+    # ── WHAT A PERSON HAS ALREADY RULED ON IS NOT RE-DERIVED ─────────────
+    #
+    # This step used to rebuild the payload from scratch on every run, which
+    # means a re-run SILENTLY DROPPED anything a human had added to the file.
+    # On 2026-12-16 the owner ruled on bakumatsu's eleven unresolved Japanese
+    # names — picking a respelling per name on phonetic grounds, because the
+    # classifier cannot clear a three-to-seven character romaji target — and
+    # recorded it as a `ruling` block with `verified: "phonetic judgement,
+    # not ear"` on each entry. The assets stage was then told to re-run this
+    # script, read the code, saw that the ruling would be erased, and
+    # refused. It was right, and a tool that has to be disobeyed to avoid
+    # destroying work is the defect.
+    #
+    # So: a word carrying an entry, or a `read_correctly` row that a person
+    # RULED rather than measured, is settled. It is not probed again — which
+    # also means it cannot come back as `unresolved` and undo the ruling —
+    # and every key this script does not itself author is carried forward.
+    prior = json.loads(out_path.read_text()) if out_path.exists() else {}
+    prior_entries = list(prior.get("entries") or [])
+    prior_ruled = [r for r in (prior.get("read_correctly") or [])
+                   if isinstance(r, dict) and ("ruled" in r or "ruled_by" in r)]
+    settled = {e["word"].lower() for e in prior_entries if e.get("word")}
+    settled |= {r["word"].lower() for r in prior_ruled if r.get("word")}
+
+    todo = [n for n in names if n.lower() not in already
+            and n.lower() not in settled]
     skipped = [n for n in names if n.lower() in already]
+    preserved = [n for n in names if n.lower() in settled]
+    if preserved:
+        print(f"{len(preserved)} name(s) already settled by hand and NOT "
+              f"re-probed: {', '.join(sorted(preserved))}", flush=True)
 
     print(f"{len(names)} proper nouns, {len(skipped)} already in the shared "
           f"lexicon, {len(todo)} to probe", flush=True)
@@ -139,7 +172,18 @@ def main() -> int:
             print(f"REFUSING: {p}", file=sys.stderr)
         return 2
 
-    out = Path(args.out) if args.out else project / "artifacts" / "lexicon.json"
+    # A settled entry WINS over a freshly derived one for the same word: the
+    # probe is evidence, a ruling is a decision, and a decision outranks a
+    # re-measurement of the thing it was made about.
+    settled_words = {e["word"].lower() for e in prior_entries if e.get("word")}
+    merged_entries = prior_entries + [
+        e for e in result["entries"]
+        if e.get("word", "").lower() not in settled_words]
+    merged_clean = prior_ruled + [
+        r for r in result["clean"]
+        if r.get("word", "").lower() not in settled]
+
+    out = out_path
     payload = {
         "version": 1,
         "project": args.project,
@@ -155,11 +199,18 @@ def main() -> int:
         "detector": args.backend,
         "thresholds": {"clean_below": NL.CLEAN_BELOW,
                        "misheard_at": NL.MISHEARD_AT},
-        "entries": result["entries"],
-        "read_correctly": result["clean"],
+        "entries": merged_entries,
+        "read_correctly": merged_clean,
         "uncertain": result["uncertain"],
         "unresolved": result["unresolved"],
+        "preserved_from_a_previous_run": sorted(preserved),
     }
+    # Everything a person put here that this script does not author. Listing
+    # what we DO author, rather than what to keep, is what makes this hold
+    # for the next key somebody adds.
+    for key, value in prior.items():
+        if key not in payload:
+            payload[key] = value
     out.write_text(json.dumps(payload, indent=1) + "\n")
 
     print(f"\n{out.relative_to(ROOT)}")

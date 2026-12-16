@@ -6,6 +6,7 @@
       "Bash(python3:*)",
       "Bash(.venv/bin/python:*)",
       "Bash(./.venv/bin/python:*)",
+      "Bash(.venv/bin/python scripts/fetch_bed.py:*)",
       "Bash(npx:*)",
       "Bash(node:*)",
       "Bash(ffmpeg:*)",

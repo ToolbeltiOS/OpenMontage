@@ -24,12 +24,22 @@ sys.path.insert(0, str(ROOT / "lib"))
 from asset_bank import category_files, filename_has_term  # noqa: E402
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
-    spec = json.loads(Path(args.spec).read_text())
+    # A spec may carry comment keys. `_why` and `_resolution_floors` next to
+    # ten subjects are where the reason for an unusual pass belongs, and
+    # bank_subjects.json is DESIGNED to carry them — scripts/build_asset_bank.py
+    # filters them at line 70 and this did not, so on 2026-12-16 the bakumatsu
+    # assets stage crashed here with `TypeError: string indices must be
+    # integers`, could not probe its categories, and left no asset_bank.json.
+    # It worked around it by writing a filtered copy to probe_spec.json; the
+    # 2026-11-20 pearl-harbor stage left three such files and never said why.
+    # Two readers of one file disagreeing about its shape is the bug.
+    spec = {k: v for k, v in json.loads(Path(args.spec).read_text()).items()
+            if not k.startswith("_")}
     for subject, cfg in spec.items():
         total = kept = 0
         for category in cfg["categories"]:

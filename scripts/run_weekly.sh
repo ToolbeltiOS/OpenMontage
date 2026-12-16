@@ -1965,16 +1965,55 @@ against a 5 dB preference. Do not hand-trim around it.
 Once a bed is in the library its hole IS a gate — measure_music.py enforces
 it there rather than reporting it.
 
-FETCH AT LEAST TWO NEW CANDIDATES FOR THIS FILM. The library holds two beds
-that cleared ingest, and a film needs one per span; picking two from two is
-an assignment rather than a choice, and the criteria will often rule one
-out — on film #5's five distinct candidates exactly ONE met all three.
-Ingest the new ones into the library so next week starts with more, and
-measure_music.py refuses an audition with fewer than four distinct tracks.
+FETCH AT LEAST TWO NEW CANDIDATES FOR THIS FILM, WITH THIS:
+
+    .venv/bin/python scripts/fetch_bed.py --project $SLUG \\
+        --identifier <archive.org identifier> [--dry-run]
+
+DO NOT REACH FOR curl OR WebFetch. Two stages have already tried and both
+were right to report it as a blocker: curl is not allow-listed and cannot be
+approved in an unattended session, and WebFetch caps a response at 10 MB,
+which every ambient bed exceeds. fetch_bed.py is the sanctioned path and it
+runs as a python script, which is already permitted.
+
+It reads the item's licence from the metadata API BEFORE fetching any audio
+and refuses anything that is not CC0, Public Domain Mark, CC BY or CC BY-SA
+— every NC and ND variant is refused, because this channel is monetised and
+because ingest trims whatever enters the library, which is a derivative. It
+then writes the file to projects/$SLUG/assets/music/candidates/ with a
+provenance record beside it (url, licence, sha256) and runs ingest_bed.py on
+it for you. Read the VERDICT line:
+
+    ingested              a new bed is in the library
+    refused_licence       never offer that item again
+    refused_by_ingest     the licence cleared, the music did not
+    allowed_not_fetched   --dry-run only
+
+MAKE A SHORTLIST AND SCREEN IT FIRST. --dry-run reads the licence and stops,
+so ten candidates cost ten small requests and no audio; fetch only the ones
+that clear. bed_intake.json names one vetted CC0 starting point from the
+2026-12-16 stage: archive.org/details/CalmPills, long sustained ambient,
+with the caveat that some tracks carry piano melody and will be refused by
+ingest for having a build.
+
+The library holds two beds that cleared ingest, and a film needs one per
+span; picking two from two is an assignment rather than a choice, and the
+criteria will often rule one out — on film #5's five distinct candidates
+exactly ONE met all three. Ingest the new ones so next week starts with
+more, and measure_music.py refuses an audition with fewer than four
+distinct tracks.
 
 BEFORE synthesising, run
 
     .venv/bin/python scripts/build_narration_lexicon.py --project $SLUG
+
+A RE-RUN IS SAFE NOW. It used to rebuild the file from scratch, so running
+it a second time erased anything a person had added — on 2026-12-16 it would
+have dropped the owner's ruling on eleven Japanese names, and the stage read
+the code, saw that, and refused to run it. It was right. A word carrying an
+entry, or a read_correctly row somebody RULED rather than measured, is no
+longer re-probed, and every key this script does not author is carried
+forward.
 
 which says each proper noun to the real voice, transcribes it, and respells
 only the ones a transcriber actually misheard. It exits non-zero on a name it
@@ -2018,6 +2057,28 @@ lib/checkpoint.STAGE_OUTPUTS is the list. The next stage is NOT an agent,
 it is scripts/await_render.py, which starts the render and waits with no
 model open and cannot ask you for a file you did not leave. Write the
 checkpoint and STOP."
+
+# ── 4a0. did the edit use the clock the voice actually has? ─────────────
+#
+# THE RULE WAS PROSE UNTIL 2026-12-16. The edit director has always said the
+# narration is the spine and its MEASURED timings define the timeline, and
+# nothing in the repository read narration_measured.json. bakumatsu's voice
+# came out at 1279.23s against a scene plan of 1199.8s — inside the 10% band,
+# so no send-back — and an edit built against the planned clock would have
+# ended the picture 79 seconds before the voice, passing every other gate
+# there is: coverage is internally consistent against either clock, rhythm is
+# a rate, and the delivery gates compare the film to its own plate.
+#
+# Here rather than inside the edit stage, because a stage cannot be the thing
+# that checks itself, and before the illustration gate because a picture is
+# not worth auditioning for a cut that sits at the wrong second.
+if [[ "$SMOKE" != "1" && "$DRY_RUN" != "1" ]]; then
+  if ! RELAY_OUT="$("$PY" "$REPO/scripts/check_narration_relay.py" \
+                      --project "$SLUG" 2>&1)"; then
+    fail "narration relay" "$RELAY_OUT"
+  fi
+  printf '%s\n' "$RELAY_OUT" | sed 's/^/         /'
+fi
 
 # ── 4a. the illustration gate — after the pictures exist, before render ──
 #

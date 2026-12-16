@@ -204,6 +204,101 @@ def frame_span(element: dict[str, Any], fps: int = 30) -> tuple[int, int]:
     return first, max(first, last)
 
 
+#: How far the cut timeline may sit from the measured narration before the
+#: relay is wrong rather than merely rounded. One frame at 30fps is 0.033s;
+#: a second is the slack for the last cut's tail, and anything past it means
+#: the edit was built against a different clock.
+RELAY_TOLERANCE_SECONDS = 1.0
+
+
+def check_narration_relay(cuts: list[dict[str, Any]],
+                          measured_seconds: float,
+                          planned_seconds: float | None = None,
+                          fps: int = 30,
+                          tolerance: float = RELAY_TOLERANCE_SECONDS
+                          ) -> tuple[list[str], dict[str, Any]]:
+    """The cuts are laid against the narration that EXISTS, not the one planned.
+
+    WHY THIS IS A NUMBER AND NOT A SENTENCE
+
+    The edit director has always said it: "The narration track is the spine.
+    Place it at t=0 and let its **measured** timings define the timeline...
+    If narration runtime and planned slot holds disagree, the narration
+    wins." That is the right rule and it was prose, which this repository
+    has now been bitten by twice. Run #1's `pause_policy` asked for "a full
+    beat of silence after each verdict sentence" and the delivered film held
+    thirteen seconds of silence in twenty minutes, because a policy in prose
+    is not a number and nothing downstream could read it. The air is marked
+    as `[air 2.5s]` for exactly that reason.
+
+    This is the same shape. On 2026-12-16 bakumatsu's narration came out at
+    1279.23s against a scene plan of 1199.8s — +6.6%, inside the 10% band,
+    so no send-back — and the only thing standing between the edit and a
+    79-second disagreement was a stage reading a paragraph and choosing to
+    obey it. Nothing read `narration_measured.json`. Nothing compared the
+    two clocks. A stage that laid 195 slots against the planned 1199.8s
+    would have passed every gate in the repository: coverage is internally
+    consistent either way, rhythm is a rate, and the delivery gates compare
+    the film to its own plate.
+
+    What it would have cost: the picture ends 79 seconds before the voice
+    does. The last cut holds a still for a minute and a quarter, or the mix
+    runs past the final frame and the film fades out mid-sentence.
+
+    SO THE RELAY IS MEASURED. `measured_seconds` is
+    `narration_measured.json`'s `total_seconds` — the sum of what ffprobe
+    read back off the section wavs, not an estimate — and the cuts have to
+    end where the voice ends.
+
+    `planned_seconds` is optional and is only used to say something useful
+    when the relay is wrong: an edit that matches the PLANNED clock to the
+    frame has not drifted, it has read the wrong file, and that is worth
+    saying in those words rather than reporting a 79-second error.
+    """
+    problems: list[str] = []
+    if not cuts:
+        return ["the props carry no cuts at all"], {"cuts": 0}
+    if not measured_seconds or measured_seconds <= 0:
+        return (["no measured narration to relay against — "
+                 "narration_measured.json is missing or has no total"],
+                {"cuts": len(cuts)})
+
+    last_frame = max(frame_span(c, fps)[1] for c in cuts)
+    cut_seconds = (last_frame + 1) / fps
+    drift = cut_seconds - measured_seconds
+    facts: dict[str, Any] = {
+        "cuts": len(cuts),
+        "cut_seconds": round(cut_seconds, 3),
+        "measured_narration_seconds": round(float(measured_seconds), 3),
+        "drift_seconds": round(drift, 3),
+        "tolerance_seconds": tolerance,
+    }
+    if planned_seconds:
+        facts["planned_seconds"] = round(float(planned_seconds), 3)
+        facts["planned_vs_measured_seconds"] = round(
+            float(measured_seconds) - float(planned_seconds), 3)
+
+    if abs(drift) <= tolerance:
+        return problems, facts
+
+    # Did it read the wrong clock, or did it drift? Naming the first case is
+    # the difference between "fix your arithmetic" and "read the other file".
+    if planned_seconds and abs(cut_seconds - float(planned_seconds)) <= tolerance:
+        problems.append(
+            f"the cuts end at {cut_seconds:.2f}s, which is the PLANNED clock "
+            f"({float(planned_seconds):.2f}s) and not the measured narration "
+            f"({float(measured_seconds):.2f}s). The edit was built against "
+            f"scene_plan.json instead of narration_measured.json, so the "
+            f"picture ends {abs(drift):.2f}s before the voice does.")
+    else:
+        problems.append(
+            f"the cuts end at {cut_seconds:.2f}s and the measured narration "
+            f"ends at {float(measured_seconds):.2f}s, a drift of "
+            f"{drift:+.2f}s past the {tolerance:.2f}s tolerance. The "
+            f"narration wins: adjust the holds.")
+    return problems, facts
+
+
 def check_timeline_coverage(cuts: list[dict[str, Any]], fps: int = 30
                             ) -> tuple[list[str], dict[str, Any]]:
     """Every frame of the film is covered by exactly one cut.
