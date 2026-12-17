@@ -367,6 +367,9 @@ class TestSmokeMode:
 AGENT_SCHEDULE = {
     "com.wak3up.docs.weekly": {"Weekday": 5, "Hour": 19, "Minute": 0},
     "com.wak3up.docs.preflight": {"Weekday": 4, "Hour": 21, "Minute": 0},
+    # The hour before, for the one thing still fixable at 18:00. Two Fridays
+    # were lost to a battery the Thursday preflight had already named.
+    "com.wak3up.docs.remind": {"Weekday": 5, "Hour": 18, "Minute": 0},
     "com.wak3up.docs.metrics": {"Weekday": 2, "Hour": 9, "Minute": 0},
     "com.wak3up.docs.tripwire": {"Weekday": 0, "Hour": 12, "Minute": 0},
 }

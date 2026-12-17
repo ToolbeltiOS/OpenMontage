@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -50,7 +51,10 @@ PER_MTOK = {"input": 5.0, "output": 25.0, "cache_read": 0.50, "cache_write_1h": 
 #: not the session's turn count when the session ended in an api_error, and
 #: the turn count is the number that explains the bill — so it is counted
 #: from the transcript when the transcript can be found.
-TRANSCRIPTS = Path.home() / ".claude" / "projects"
+#: Overridable so a test can put a transcript somewhere that is not the
+#: developer's own session history. The default is the real one.
+TRANSCRIPTS = Path(os.environ.get("CLAUDE_TRANSCRIPTS_DIR")
+                   or Path.home() / ".claude" / "projects")
 
 
 def load(path: Path) -> dict:
@@ -132,6 +136,87 @@ def transcript_turns(session_id: str | None) -> int | None:
     return turns or None
 
 
+def transcript_path(session_id: str | None) -> Path | None:
+    """Where the CLI wrote this session, if it is findable."""
+    if not session_id:
+        return None
+    try:
+        matches = list(TRANSCRIPTS.glob(f"*/{session_id}.jsonl"))
+    except OSError:
+        return None
+    return matches[0] if matches else None
+
+
+def from_the_transcript(session_id: str | None) -> dict | None:
+    """The figures a KILLED stage left behind, rebuilt from its transcript.
+
+    `claude -p --output-format json` writes its result record to stdout
+    ONCE, at the end of a clean run, and there is no partial form of it. A
+    stage that is TERM'd and then KILLed writes nothing at all — which is
+    why `assets_stage.json` was 0 bytes on 2026-11-11, -13 and -20,
+    `script_stage.json` on 2026-11-27 and `scene_plan_stage.json` on
+    2026-12-16. Six records, and the 2026-11-27 script stage cost an hour
+    and roughly $19 that is not written down anywhere.
+
+    The figures were never gone. The CLI flushes a `cost-state` record into
+    its session transcript on the way out even when it is signalled, and
+    that record carries every field this script reports. The runner was
+    reading the one channel that goes silent under a signal and ignoring
+    the one that does not.
+
+    Returns None when there is nothing to read, because a fallback that
+    invents zeros is worse than a blank: three runs of the assets stage
+    already read "1h00m wall, None turns, $0.00" in the ledger, which looks
+    like a cheap stage and is actually an unmeasured one.
+    """
+    path = transcript_path(session_id)
+    if path is None:
+        return None
+    cost_state, turns, model_usage = None, set(), {}
+    try:
+        with path.open(errors="replace") as fh:
+            for raw in fh:
+                if not raw.strip():
+                    continue
+                try:
+                    row = json.loads(raw)
+                except ValueError:
+                    continue
+                if row.get("type") == "cost-state":
+                    cost_state = row
+                    model_usage = row.get("modelUsage") or {}
+                elif row.get("type") == "assistant":
+                    # DISTINCT message ids: one assistant message can appear
+                    # on several lines as it streams, and counting lines
+                    # counts the streaming.
+                    mid = (row.get("message") or {}).get("id")
+                    if mid:
+                        turns.add(mid)
+    except OSError:
+        return None
+    if cost_state is None and not turns:
+        return None
+
+    totals = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0,
+              "thinking": 0}
+    for entry in model_usage.values():
+        if not isinstance(entry, dict):
+            continue
+        totals["input"] += entry.get("inputTokens") or 0
+        totals["output"] += entry.get("outputTokens") or 0
+        totals["cache_read"] += entry.get("cacheReadInputTokens") or 0
+        totals["cache_write"] += entry.get("cacheCreationInputTokens") or 0
+        totals["thinking"] += entry.get("thinkingTokens") or 0
+    return {
+        "session_id": session_id,
+        "transcript": str(path),
+        "cost_usd": (cost_state or {}).get("totalCostUSD"),
+        "api_ms": (cost_state or {}).get("totalAPIDuration"),
+        "turns": len(turns) or None,
+        "totals": totals,
+    }
+
+
 def killed_by_wall_cap(result: Path, blob: dict) -> bool:
     """Did the wall watchdog stop this stage before it could report?
 
@@ -145,7 +230,9 @@ def killed_by_wall_cap(result: Path, blob: dict) -> bool:
 
 
 def summarise(blob: dict, stage: str, seconds: float, attempt: int,
-              killed_at_min: int | None = None) -> dict:
+              killed_at_min: int | None = None,
+              rebuilt: dict | None = None,
+              session_id: str | None = None) -> dict:
     # `usage` on a result record that ended in an api_error describes the
     # failed exchange, not the session. modelUsage is the session.
     usage = blob.get("usage") or {}
@@ -159,6 +246,22 @@ def summarise(blob: dict, stage: str, seconds: float, attempt: int,
 
     cache_read = pick("cache_read", "cache_read_input_tokens") or 0
     cost = blob.get("total_cost_usd")
+
+    # ── THE RESULT RECORD IS EMPTY AND THE TRANSCRIPT IS NOT ──────────────
+    #
+    # Everything above reads `blob`, which is `$base.json`. When the stage
+    # was killed that file is 0 bytes and every field is None. `rebuilt` is
+    # the same figures read from the session transcript, and it is used ONLY
+    # to fill what is blank — never to overwrite the CLI's own word.
+    source = "result-record" if blob else None
+    if rebuilt:
+        source = "transcript"
+        cost = cost if cost is not None else rebuilt.get("cost_usd")
+        counted = counted or rebuilt.get("turns")
+        t = rebuilt.get("totals") or {}
+        cache_read = cache_read or (t.get("cache_read") or 0)
+        totals = {**t, **{k: v for k, v in totals.items() if v}}
+
     return {
         "stage": stage,
         "attempt": attempt,
@@ -168,7 +271,9 @@ def summarise(blob: dict, stage: str, seconds: float, attempt: int,
         # kept apart: they disagreed by a factor of 1,222 once.
         "turns": counted or reported,
         "turns_reported": reported,
-        "api_seconds": round((blob.get("duration_api_ms") or 0) / 1000.0, 1),
+        "api_seconds": round(
+            (blob.get("duration_api_ms")
+             or (rebuilt or {}).get("api_ms") or 0) / 1000.0, 1),
         "cost_usd": cost,
         "input_tokens": pick("input", "input_tokens"),
         "output_tokens": pick("output", "output_tokens"),
@@ -186,7 +291,13 @@ def summarise(blob: dict, stage: str, seconds: float, attempt: int,
         # read "ERROR (success)". The error's own name is the useful one.
         "api_error": blob.get("api_error"),
         "terminal_reason": blob.get("terminal_reason"),
-        "session_id": blob.get("session_id"),
+        "session_id": blob.get("session_id") or session_id,
+        # WHERE THESE FIGURES CAME FROM. "transcript" means the stage was
+        # killed before it could report and this row is a RECONSTRUCTION —
+        # accurate, but not the CLI's own closing word, and nobody should
+        # mistake one for the other.
+        "source": source,
+        "transcript": (rebuilt or {}).get("transcript"),
         # A stage that quietly could not run a command is the defect that
         # cost the first attended run; it is worth a column of its own.
         "permission_denials": len(blob.get("permission_denials") or []),
@@ -309,6 +420,11 @@ def main() -> int:
                     help="JSON lines file to append the row to")
     ap.add_argument("--report", default=None,
                     help="write the agent's own closing message here")
+    ap.add_argument("--session-id", default=None,
+                    help="the session the runner named before the stage "
+                         "started. With it the transcript can be found even "
+                         "when the stage was killed before writing a result "
+                         "record — see docs/STAGE_RESULT_RECORD.md")
     ap.add_argument("--wall-min", type=int, default=0,
                     help="this stage's wall cap in minutes, so an empty "
                          "result record can be reported as a stage the "
@@ -320,7 +436,22 @@ def main() -> int:
     blob = load(result)
     killed = (args.wall_min if args.wall_min
               and killed_by_wall_cap(result, blob) else None)
-    row = summarise(blob, args.stage, args.seconds, args.attempt, killed)
+
+    # A STAGE THAT WAS KILLED STILL SAYS WHAT IT DID. Only when stdout gave
+    # us nothing usable: the CLI's own record wins wherever it exists.
+    rebuilt = None
+    session = args.session_id or blob.get("session_id")
+    if not blob or blob.get("total_cost_usd") is None:
+        rebuilt = from_the_transcript(session)
+
+    row = summarise(blob, args.stage, args.seconds, args.attempt, killed,
+                    rebuilt=rebuilt, session_id=session)
+    if not blob and rebuilt is None:
+        # Named, so a blank row can never be read as a cheap stage.
+        row["why_no_figures"] = (
+            f"the result record is empty and no transcript was found for "
+            f"session {session or '(unnamed)'} — there are no figures for "
+            f"this stage, not low ones")
     print(line(row))
 
     if args.ledger:

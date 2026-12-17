@@ -287,8 +287,17 @@ class TestTheStageIsToldItExists:
         allow = self.SETTINGS["permissions"]["allow"]
         assert "Bash(.venv/bin/python scripts/fetch_bed.py:*)" in allow
 
-    def test_the_lexicon_rerun_warning_was_withdrawn(self):
-        """The stage refused to re-run build_narration_lexicon.py because it
-        would erase the ruling. That is fixed, so the instruction has to say
-        so or the next stage refuses for a reason that no longer holds."""
-        assert "A RE-RUN IS SAFE NOW" in self.RUNNER
+    def test_the_stage_is_not_asked_to_build_the_lexicon_at_all(self):
+        """IT USED TO BE TOLD TO, four stages after the moment the script
+        itself says is the right one. On 2026-12-16 the assets stage read
+        build_narration_lexicon.py, worked out that a re-run would erase the
+        owner's ruling on eleven Japanese names, and refused — correctly. The
+        warning that a re-run is now safe was the first fix; moving the step
+        out of the stage entirely, on 2026-12-17, is the real one."""
+        assert "THE LEXICON IS ALREADY BUILT" in self.RUNNER
+        assert "Do\nnot run scripts/build_narration_lexicon.py" in self.RUNNER
+        code = "\n".join(ln for ln in self.RUNNER.splitlines()
+                         if not ln.strip().startswith("#"))
+        assert code.count("build_narration_lexicon.py") == 2, (
+            "the lexicon should be invoked once by the runner and named once "
+            "in the prompt that is told not to run it")

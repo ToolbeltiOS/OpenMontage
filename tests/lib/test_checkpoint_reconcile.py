@@ -37,10 +37,12 @@ THE CONTROLS ARE THE POINT. Each is a way this could be a hole, not a fix:
   * a MISSING artifact must still fail;
   * an INVALID artifact must still fail — "the artifact validates" is worth
     nothing if invalid does not mean invalid;
-  * the `script` stage must be REFUSED, because its checkpoint carries
-    `human_approved`, which is the owner's Telegram reply and nothing else.
-    A runner that can write it is the self-approval hole of 2026-11-12
-    reopened from the other side.
+  * the `script` stage must never reach `completed`, because that
+    checkpoint carries `human_approved`, which is the owner's Telegram reply
+    and nothing else. A runner that writes it is the self-approval hole of
+    2026-11-12 reopened from the other side. It IS reconciled — to
+    `awaiting_human`, so the gate posts — and the control is that
+    `completed` stays unreachable from here.
 """
 from __future__ import annotations
 
@@ -85,6 +87,28 @@ def real_artifact(name: str) -> dict:
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8"))
     pytest.skip(f"no delivered {name}.json in this worktree")
+
+
+@pytest.fixture
+def script_first(monkeypatch):
+    """Put `script` first in the pipeline, so it has no predecessors.
+
+    The script tests below are about THE GATE. Satisfying the order check
+    instead would need a schema-valid `proposal_packet`, and there is no
+    delivered one in this worktree — an earlier version of this helper
+    borrowed `real_artifact("proposal_packet")` and silently SKIPPED all five
+    tests, which is worse than not having them.
+
+    Patched on `R.C`, the module object the reconciler itself holds:
+    lib/checkpoint.py is importable both as `checkpoint` and as
+    `lib.checkpoint`, and those are two module objects for one file, so
+    patching the wrong one patches nothing. The order rule keeps its own
+    test in TestItInheritsThePipelineOrder.
+    """
+    monkeypatch.setattr(R.C, "get_pipeline_stages",
+                        lambda _pipeline=None: ["script", "scene_plan",
+                                                "assets", "edit", "compose",
+                                                "publish"])
 
 
 @pytest.fixture
@@ -279,29 +303,86 @@ class TestTheControls:
         assert (projects / "a-film"
                 / "checkpoint_research.json").read_text() == before
 
-    def test_the_script_stage_is_refused_by_name(self, film):
+    def test_the_script_stage_never_reaches_completed(self, film, script_first):
         """THE SELF-APPROVAL HOLE, FROM THE OTHER SIDE. The script
         checkpoint's human_approved is the owner's reply at the Telegram
         gate. A runner that writes it means a --resume skips the only human
         gate in the pipeline on the strength of nobody's approval — which
-        happened on 2026-11-12 and cost $24.55."""
+        happened on 2026-11-12 and cost $24.55.
+
+        The reconciler now WRITES this checkpoint, so the control is tighter
+        than "it refused": the status must be awaiting_human and the
+        approval flag must be false.
+        """
         projects, _ = film
         art = projects / "a-film" / "artifacts"
         (art / "script.json").write_text(json.dumps(real_artifact("script")))
         rc, verdict, lines = R.reconcile(projects, "a-film", "script")
-        assert (rc, verdict) == (1, "REFUSED")
-        assert any("human_approved" in line for line in lines)
-        assert not (projects / "a-film" / "checkpoint_script.json").exists()
+        assert (rc, verdict) == (0, "AWAITING HUMAN")
+        written = json.loads((projects / "a-film"
+                              / "checkpoint_script.json").read_text())
+        assert written["status"] == "awaiting_human"
+        assert written.get("human_approved") is False
+        assert any("NOT an approval" in line for line in lines)
 
-    def test_script_is_refused_even_though_its_artifact_is_perfect(self, film):
-        """The refusal is about WHOSE word the checkpoint is, not about the
-        artifact. A valid script must not be enough."""
+    def test_an_approval_already_on_disk_is_not_touched(self, film, script_first):
+        """A `completed` script checkpoint is somebody's answer. Reconciling
+        over it — even to awaiting_human — would ask them again."""
+        projects, _ = film
+        art = projects / "a-film" / "artifacts"
+        (art / "script.json").write_text(json.dumps(real_artifact("script")))
+        R.reconcile(projects, "a-film", "script")
+        path = projects / "a-film" / "checkpoint_script.json"
+        approved = json.loads(path.read_text())
+        approved.update(status="completed", human_approved=True)
+        path.write_text(json.dumps(approved))
+        before = path.read_text()
+
+        rc, verdict, _ = R.reconcile(projects, "a-film", "script")
+        assert (rc, verdict) == (0, "ALREADY APPROVED")
+        assert path.read_text() == before
+
+    def test_reconciling_twice_leaves_it_at_its_gate(self, film, script_first):
+        projects, _ = film
+        art = projects / "a-film" / "artifacts"
+        (art / "script.json").write_text(json.dumps(real_artifact("script")))
+        assert R.reconcile(projects, "a-film", "script")[1] == "AWAITING HUMAN"
+        rc, verdict, _ = R.reconcile(projects, "a-film", "script")
+        assert (rc, verdict) == (0, "AT ITS GATE")
+
+    def test_the_gate_still_has_to_post_afterwards(self, film, script_first):
+        """`stage_done` counts only `completed`, so the runner's own skip
+        ("already approved — not asking again") stays unreachable."""
+        projects, _ = film
+        art = projects / "a-film" / "artifacts"
+        (art / "script.json").write_text(json.dumps(real_artifact("script")))
+        R.reconcile(projects, "a-film", "script")
+        import sys
+        sys.path.insert(0, str(Path(R.__file__).resolve().parents[1]
+                               / "scripts"))
+        done = subprocess.run(
+            [sys.executable,
+             str(Path(R.__file__).resolve().parents[1] / "scripts"
+                 / "resume_state.py"),
+             "--project", "a-film", "--stage", "script", "--is-done",
+             "--projects-dir", str(projects)],
+            capture_output=True, text=True)
+        assert done.returncode != 0, (
+            "awaiting_human must not count as done, or the gate is skipped")
+
+    def test_a_valid_script_is_still_not_an_approval(self, film, script_first):
+        """The gate is about WHOSE word the checkpoint is, not about the
+        artifact. A perfect script must not be enough to pass it."""
         projects, _ = film
         art = projects / "a-film" / "artifacts"
         script = real_artifact("script")
         (art / "script.json").write_text(json.dumps(script))
         assert valid("script", script)
-        assert R.reconcile(projects, "a-film", "script")[0] == 1
+        R.reconcile(projects, "a-film", "script")
+        written = json.loads((projects / "a-film"
+                              / "checkpoint_script.json").read_text())
+        assert written["status"] != "completed"
+        assert written.get("human_approved") is not True
 
     def test_it_will_not_touch_a_stage_at_a_gate(self, film):
         projects, path = film

@@ -167,31 +167,61 @@ class TestTheTwoPathsAreActuallyDifferent:
         assert done.stdout != not_done.stdout
 
 
+#: Every cap in this repository is DERIVED from config/stage_caps.json by
+#: lib/stage_caps.derive(), as of 2026-12-17. A test that pins a literal is
+#: a second reader of one thing, which is how caps came to be folklore in
+#: the first place — so these ask the derivation.
+def derived():
+    import sys
+    sys.path.insert(0, str(ROOT / "lib"))
+    import stage_caps
+
+    return stage_caps.derive()
+
+
 class TestTheCapsAfterThisChange:
     @pytest.fixture(scope="class")
     def flat(self) -> str:
         body = RUNNER.read_text()
         return " ".join(body.replace("#:", " ").split())
 
-    def test_research_is_forty(self):
-        assert 'TURNS_RESEARCH="${TURNS_RESEARCH:-40}"' in RUNNER.read_text()
+    def test_research_is_the_derived_cap(self):
+        want = derived()["research"]["turns"]
+        assert f'TURNS_RESEARCH="${{TURNS_RESEARCH:-{want}}}"' in RUNNER.read_text()
 
-    def test_and_it_is_recorded_as_a_margin_not_a_derivation(self, flat):
-        """The measurement still says ~24. 40 is a judgement about an
-        unattended Friday, and conflating the two is how a derivation
-        becomes folklore."""
-        assert "MARGIN DECISION, NOT A DERIVATION" in flat
-        assert "~24 SDK turns of real work" in flat
-        assert "The derivation did not change; the margin did." in flat
+    def test_and_it_is_recorded_as_a_derivation_now(self, flat):
+        """IT USED TO BE A MARGIN. 40 was "a judgement about an unattended
+        Friday" over a measurement of ~24 — and then research finished on 44
+        turns, OVER the cap, which is what a margin chosen by judgement does.
+        Since 2026-12-17 every cap is 2x the largest measurement, recorded in
+        config/stage_caps.json, and a judgement cannot be mistaken for a
+        derivation because there is nowhere to write one."""
+        assert "A CAP IS A RUNAWAY STOP, NOT A BUDGET" in flat
+        assert "config/stage_caps.json" in flat
+        assert derived()["research"]["turns"] > 44
 
     def test_it_says_why_research_cost_varies(self, flat):
         assert "depends on the TOPIC" in flat
 
-    def test_proposal_stays_at_twenty_five(self):
-        assert 'TURNS_PROPOSAL="${TURNS_PROPOSAL:-25}"' in RUNNER.read_text()
+    def test_proposal_is_the_derived_cap(self):
+        want = derived()["proposal"]["turns"]
+        assert f'TURNS_PROPOSAL="${{TURNS_PROPOSAL:-{want}}}"' in RUNNER.read_text()
+        assert want > 29, "proposal completed on 29 turns"
 
-    def test_the_script_cap_is_unchanged(self):
-        assert 'TURNS_SCRIPT="${TURNS_SCRIPT:-120}"' in RUNNER.read_text()
+    def test_the_script_cap_is_derived_from_a_converted_figure(self):
+        """THE ONE CONVERTED MEASUREMENT. Three script stages completed at
+        15, 18 and 53 CLI turns, but the 2026-11-27 run — killed by the wall
+        cap with all six sections written — used 147 TRANSCRIPT turns counted
+        by hand, about 86 CLI turns at the observed 1.7 ratio. That floor is
+        larger than any completion, so it is what the cap doubles."""
+        want = derived()["script"]["turns"]
+        assert f'TURNS_SCRIPT="${{TURNS_SCRIPT:-{want}}}"' in RUNNER.read_text()
+        import json
+        record = json.loads((ROOT / "config" / "stage_caps.json").read_text())
+        entry = record["stages"]["script"]
+        assert entry["turns_converted"] is True
+        assert entry["turns_measured"] == 86
+        assert want == 172
 
 
 class TestTheScriptStageCannotApproveItsOwnGate:
@@ -370,11 +400,21 @@ class TestTheWallCapUsesTheSameRule:
 
 
 class TestTheCapsReMeasuredFromRunFive:
-    """The 2026-11-11 rehearsal never reached scene_plan, assets or edit, so
-    their caps were converted guesses. Run #5 ran all three on a real
-    158-scene film and two of them failed. These assert that the numbers in
-    the file are the measured ones, and — the part that rots first — that
-    the file still says WHERE they came from.
+    """SUPERSEDED 2026-12-17, and kept because the measurements are evidence.
+
+    This class used to assert the 2026-11-14 derivation: scene_plan 41 + a
+    third = 55, edit 61 + a third = 81, assets "NOT RE-MEASURED AND LEFT AT
+    30". Every one of those produced a BUDGET rather than a runaway stop, and
+    the audit counted what that cost — three of five stages finishing at or
+    over their cap, five cap raises by hand across three films, one film
+    stalled nineteen days.
+
+    What it asserts now is that the old derivation is LABELLED AS HISTORY and
+    that the measurements inside it survived into config/stage_caps.json. A
+    first version of that file read only the two most recent runs and so
+    understated research and edit and wrongly called the script stage
+    unmeasured: the comment in run_weekly.sh was the evidence, and it was
+    being read as prose.
     """
 
     @pytest.fixture(scope="class")
@@ -385,59 +425,49 @@ class TestTheCapsReMeasuredFromRunFive:
     def flat(self, runner) -> str:
         return " ".join(runner.replace("#:", " ").split())
 
-    def test_scene_plan_is_fifty_five(self, runner):
-        assert 'TURNS_SCENE_PLAN="${TURNS_SCENE_PLAN:-55}"' in runner
+    @pytest.fixture(scope="class")
+    def record(self) -> dict:
+        import json
 
-    def test_and_it_is_41_plus_a_third(self, flat):
-        """41 is a COMPLETION measurement: the artifact was written one turn
-        before the cap landed, so the need is known rather than bounded."""
-        assert "41 SDK TURNS" in flat
+        return json.loads((ROOT / "config" / "stage_caps.json").read_text())
+
+    def test_the_old_derivation_is_marked_superseded(self, flat):
+        assert "SUPERSEDED 2026-12-17" in flat
+        assert "produced BUDGETS" in flat
+
+    def test_the_old_measurements_are_still_in_the_file(self, flat):
+        """Labelled, not deleted. They are the only record of what runs #5
+        and #6 spent, and the live record was rebuilt from them."""
         assert "41 + a third = 54.67 -> 55" in flat
-        assert "completion measurement" in flat.lower()
-
-    def test_edit_is_eighty_one(self, runner):
-        assert 'TURNS_EDIT="${TURNS_EDIT:-81}"' in runner
-
-    def test_and_it_is_61_plus_a_third(self, flat):
         assert "61 + a third = 81.3 -> 81" in flat
-
-    def test_edits_floor_is_recorded_as_weaker_than_a_need(self, flat):
-        """THE HONEST PART. 61 turns did not finish the stage, so 61 is a
-        floor. A derivation that hides that is folklore by Friday."""
-        assert "61 SDK TURNS AND IT WAS NOT ENOUGH" in flat
-        assert "is a FLOOR" in flat
-        assert "nobody has measured a finished edit stage" in flat
-
-    def test_it_says_what_makes_81_plausible(self, flat):
-        """Three costs inside the 61 were removed the same day. If someone
-        reverts one of those, this derivation stops holding."""
-        assert "edit_decisions_digest.py" in flat
-        assert "align_narration.py now skips" in flat
-        assert "4 of the 61" in flat
-
-    def test_it_refuses_the_next_doubling_in_advance(self, flat):
-        """A cap raised to make a run pass measures nothing — the rule this
-        file already holds, applied to the number most likely to be raised
-        again at 23:00 on a Friday."""
-        assert "the answer is NOT 108" in flat
-
-    def test_assets_was_deliberately_not_re_measured(self, flat):
-        """It hit the WALL cap with its checkpoint already written. Turns
-        were not its constraint, so a turn cap derived from it would be a
-        number about nothing."""
-        assert 'TURNS_ASSETS="${TURNS_ASSETS:-30}"' in RUNNER.read_text()
         assert "NOT RE-MEASURED AND LEFT AT 30" in flat
 
-    def test_the_margin_is_labelled_a_margin(self, flat):
-        assert "It is a MARGIN, not a derivation." in flat
+    def test_scene_plans_measurement_survived_into_the_record(self, record):
+        entry = record["stages"]["scene_plan"]
+        assert entry["turns_measured"] == 55
+        assert entry["killed_at_turns"] == 56
+        assert derived()["scene_plan"]["turns"] == 112
 
-    def test_the_untouched_caps_are_untouched(self, runner):
-        """Only the two the owner named moved."""
-        assert 'TURNS_RESEARCH="${TURNS_RESEARCH:-40}"' in runner
-        assert 'TURNS_PROPOSAL="${TURNS_PROPOSAL:-25}"' in runner
-        assert 'TURNS_SCRIPT="${TURNS_SCRIPT:-120}"' in runner
+    def test_edits_only_finished_run_is_the_one_in_the_record(self, record):
+        """132 against a cap of 162 — in the old table all along, and missed
+        by the first version of the record, which took the 82 it was killed
+        at for the maximum."""
+        entry = record["stages"]["edit"]
+        assert entry["turns_measured"] == 132
+        assert "132" in entry["turns_source"]
+        assert derived()["edit"]["turns"] == 264
 
-    def test_every_cap_in_the_file_is_still_in_sdk_turns(self, flat):
-        """The unit error of 2026-11-11, which halved every cap derived from
-        a transcript index."""
-        assert "THESE CAPS ARE IN SDK TURNS" in flat
+    def test_assets_is_still_the_stage_with_no_turn_figure(self, record):
+        """It has never hit a TURN cap — it hits the wall — and three of its
+        records are 0 bytes. The honest answer is still that there is no
+        number, and the record says so instead of inventing one."""
+        entry = record["stages"]["assets"]
+        assert entry["unmeasured"] is True
+        assert entry["turns_measured"] is None
+
+    def test_a_cap_raised_to_make_a_run_pass_still_measures_nothing(self,
+                                                                   flat):
+        """THE RULE THAT DID NOT CHANGE. It is enforced by the record now
+        rather than by prose: a cap moves only when a MEASUREMENT moves."""
+        assert "a cap raised to make a run pass measures nothing" in flat
+        assert "config/stage_caps.json" in flat

@@ -73,6 +73,7 @@ RESUME=""
 NEW_FILM=0
 DRY_RUN=0
 PREFLIGHT=0
+REMIND=0
 GATE_HOURS="${GATE_HOURS:-12}"
 #: The illustration gate's window. Shorter than the script gate's because
 #: nothing waits on it: at the end of it the unanswered pictures fall back
@@ -119,14 +120,26 @@ MAX_RESUMES="${MAX_RESUMES:-6}"
 #: is also the thing that matters on a Friday night: a stage that has not
 #: finished in an hour is not about to.
 #:
-#: The owner's numbers, 2026-11-11. A stage with no entry here is not
-#: wall-capped — `notes` is the only one, because it edits one file.
-WALL_RESEARCH="${WALL_RESEARCH:-25}"
-WALL_PROPOSAL="${WALL_PROPOSAL:-20}"
-WALL_SCRIPT="${WALL_SCRIPT:-60}"
-WALL_SCENE_PLAN="${WALL_SCENE_PLAN:-40}"
-WALL_ASSETS="${WALL_ASSETS:-60}"
-WALL_EDIT="${WALL_EDIT:-60}"
+#: A CAP IS A RUNAWAY STOP, NOT A BUDGET — owner's ruling 2026-12-17, after
+#: an audit that found five cap raises by hand across three films and one
+#: film stalled nineteen days behind a script stage that was CONVERGING when
+#: the wall cap took it.
+#:
+#: Every number below is 1.5 x the longest COMPLETED run of that stage, and
+#: never below the longest run that was killed at a wall cap. The
+#: measurements and where each came from are in config/stage_caps.json;
+#: lib/stage_caps.py does the arithmetic; and
+#: tests/automation/test_caps_are_measured.py refuses a default here that
+#: does not equal the derivation. Change the measurement, not the number.
+#:
+#: A stage with no entry is not wall-capped — `notes` is the only one,
+#: because it edits one file.
+WALL_RESEARCH="${WALL_RESEARCH:-20}"
+WALL_PROPOSAL="${WALL_PROPOSAL:-15}"
+WALL_SCRIPT="${WALL_SCRIPT:-90}"
+WALL_SCENE_PLAN="${WALL_SCENE_PLAN:-35}"
+WALL_ASSETS="${WALL_ASSETS:-90}"
+WALL_EDIT="${WALL_EDIT:-40}"
 
 #: HOW MANY TURNS EACH MODEL STAGE MAY TAKE. A `claude -p` stage pays for
 #: its whole context on every turn, so its cost is the context size times
@@ -146,6 +159,23 @@ WALL_EDIT="${WALL_EDIT:-60}"
 #: deliberately tighter than that, because most of those turns were a loop
 #: — 48 edits to one agent-authored build_scene_plan.py, read back 13 times
 #: — and docs/STAGE_CONTRACT.md now tells the stage not to author programs.
+#: ── EVERYTHING FROM HERE TO THE CAPS THEMSELVES IS HISTORY ──────────────
+#:
+#: SUPERSEDED 2026-12-17. The derivations below ("plus a third", "41 + a
+#: third = 55", "assets NOT RE-MEASURED AND LEFT AT 30") produced BUDGETS,
+#: and the audit showed what that cost: three of five stages finished at or
+#: over their cap, five caps were raised by hand across three films, and one
+#: film stalled nineteen days behind a script stage that was converging when
+#: the wall cap took it.
+#:
+#: The live rule is 2x the largest measurement for turns and 1.5x the
+#: longest completed run for the wall, derived by lib/stage_caps.py from
+#: config/stage_caps.json. THE MEASUREMENTS BELOW ARE STILL EVIDENCE and
+#: are what that file was rebuilt from — the first version of it read only
+#: the two most recent runs and so understated research, edit and
+#: scene_plan, and wrongly called the script stage unmeasured when three of
+#: its runs had completed. Kept here, labelled, rather than deleted.
+#:
 #: RESEARCH, PROPOSAL AND SCRIPT ARE THREE STAGES AND THREE CAPS.
 #:
 #: They were one stage with one cap of 60, and the 2026-11-11 rehearsal
@@ -263,12 +293,23 @@ WALL_EDIT="${WALL_EDIT:-60}"
 #: unmeasured, because it is stopped by the 60-minute WALL cap and the CLI
 #: never gets to write its result. Its cap of 30 remains a number about
 #: nothing, and a stage that cannot be measured cannot be budgeted.
-TURNS_RESEARCH="${TURNS_RESEARCH:-40}"
-TURNS_PROPOSAL="${TURNS_PROPOSAL:-25}"
-TURNS_SCRIPT="${TURNS_SCRIPT:-120}"
-TURNS_SCENE_PLAN="${TURNS_SCENE_PLAN:-55}"
-TURNS_ASSETS="${TURNS_ASSETS:-30}"
-TURNS_EDIT="${TURNS_EDIT:-81}"
+#
+# 2 x THE LARGEST TURN COUNT MEASURED, and a run killed AT the turn cap
+# counts as at-least-that-many — see config/stage_caps.json. Measured
+# against what actually completed, the old caps were budgets: research
+# finished on 44 turns against a cap of 40, proposal on 29 against 25,
+# scene_plan on exactly 55 against 55, and the edit stage was KILLED at 82
+# against 81 with a decision artifact that validated.
+#
+# THE UNIT MATTERS. These are CLI turns — `num_turns` in the result record —
+# not transcript turns, which run 1.6 to 2.0 times higher. A cap derived
+# from a transcript count is double the cap anybody meant.
+TURNS_RESEARCH="${TURNS_RESEARCH:-136}"
+TURNS_PROPOSAL="${TURNS_PROPOSAL:-60}"
+TURNS_SCRIPT="${TURNS_SCRIPT:-172}"
+TURNS_SCENE_PLAN="${TURNS_SCENE_PLAN:-112}"
+TURNS_ASSETS="${TURNS_ASSETS:-90}"
+TURNS_EDIT="${TURNS_EDIT:-264}"
 TURNS_NOTES="${TURNS_NOTES:-15}"
 
 #: How long the non-agent waiter gives the picture before it reports that
@@ -277,6 +318,14 @@ TURNS_NOTES="${TURNS_NOTES:-15}"
 #: hours were lost.
 RENDER_TIMEOUT_HOURS="${RENDER_TIMEOUT_HOURS:-8}"
 
+#: How long the wall watchdog waits between TERM and KILL, in seconds. TERM
+#: then ten seconds then KILL left three assets records at 0 bytes; thirty
+#: seconds, and waiting for the PROCESS to exit rather than for the file to
+#: appear, is what replaced it. Named rather than inlined so the control in
+#: tests/automation/test_result_record_survives_a_kill.py can kill a stage
+#: for real in seconds instead of in a minute and a half.
+WALL_GRACE_SECONDS="${WALL_GRACE_SECONDS:-30}"
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --brief) BRIEF="$2"; shift 2 ;;
@@ -284,6 +333,7 @@ while [[ $# -gt 0 ]]; do
     --new) NEW_FILM=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --preflight) PREFLIGHT=1; shift ;;
+    --remind)    REMIND=1; shift ;;
     --gate-hours) GATE_HOURS="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 64 ;;
   esac
@@ -295,7 +345,18 @@ exec > >(tee -a "$LOGDIR/run.log") 2>&1
 
 say() { printf '\n== %s == %s\n' "$(date +%H:%M:%S)" "$*"; }
 
+#: Set NOTIFY=0 to print the message instead of sending it. For trying a
+#: branch of this script by hand: on 2026-12-17 running `--remind` to see
+#: what it printed sent the owner "PLUG IN — the run starts in one hour" at
+#: 09:08 on a Thursday, 33 hours early. A script whose branches cannot be
+#: exercised without messaging somebody gets exercised in production.
+NOTIFY="${NOTIFY:-1}"
+
 notify() {  # best effort; a notifier that raises must not stop a render
+  if [[ "$NOTIFY" == "0" ]]; then
+    printf 'NOTIFY(suppressed): %s\n' "$1"
+    return 0
+  fi
   "$PY" "$REPO/lib/telegram.py" --send "$1" >/dev/null 2>&1 || true
 }
 
@@ -498,11 +559,28 @@ PF_LINES=()
 #: clamshell awake.
 PF_SLEEP_RISK=0
 
+#: THE ONE ACTION per failure, in the order the checks ran. A preflight that
+#: says what is wrong and not what to do is a notification you have to think
+#: about at 21:00 on a Thursday, and three of them — 2026-11-26, -12-03 and
+#: -12-10 — were read, understood and not acted on. Two of those cost the
+#: whole Friday. Every FAIL now carries the single thing to do about it, and
+#: the actions lead the message rather than trailing the table.
+PF_ACTIONS=()
+
 pf_ok()   { PF_LINES+=("PASS  $1 — $2"); printf '  PASS  %s — %s\n' "$1" "$2"; }
 pf_skip() { PF_LINES+=("SKIP  $1 — $2"); printf '  SKIP  %s — %s\n' "$1" "$2"; }
 pf_bad()  {
-  PF_LINES+=("FAIL  $1 — $2")
-  printf '  FAIL  %s — %s\n' "$1" "$2"
+  local what="$1" why="$2" action="${3:-}"
+  PF_LINES+=("FAIL  $what — $why")
+  printf '  FAIL  %s — %s\n' "$what" "$why"
+  if [[ -n "$action" ]]; then
+    PF_ACTIONS+=("$action")
+    printf '        DO: %s\n' "$action"
+  else
+    # A failure nobody wrote an action for is the defect this exists to
+    # stop, so it is named as one rather than passing quietly.
+    PF_ACTIONS+=("$what: no action was written for this failure — see docs/PREFLIGHT.md")
+  fi
   PF_FAIL=$((PF_FAIL + 1))
 }
 
@@ -515,7 +593,8 @@ preflight() {
   if [[ "$branch" == "automation" ]]; then
     pf_ok "branch" "on automation"
   else
-    pf_bad "branch" "on '$branch', not automation — the runner renders whatever is checked out here"
+    pf_bad "branch" "on '$branch', not automation — the runner renders whatever is checked out here" \
+      "cd $REPO && git checkout automation"
   fi
 
   local dirty
@@ -523,16 +602,20 @@ preflight() {
   if [[ -z "$dirty" ]]; then
     pf_ok "code tree" "clean"
   else
-    pf_bad "code tree" "$(printf '%s\n' "$dirty" | grep -c . ) uncommitted change(s) to code; assert_code_clean refuses mid-run"
+    pf_bad "code tree" "$(printf '%s\n' "$dirty" | grep -c . ) uncommitted change(s) to code; assert_code_clean refuses mid-run" \
+      "commit or revert them in $REPO — the runner is pull-only, so develop in fix-render-finalise and git merge --ff-only"
   fi
 
   # ── the renderer ───────────────────────────────────────────────────────
   if [[ -L "$COMPOSER_MODULES" ]]; then
-    pf_bad "node_modules" "SYMLINK to $(readlink "$COMPOSER_MODULES") — the renderer would run another tree's install"
+    pf_bad "node_modules" "SYMLINK to $(readlink "$COMPOSER_MODULES") — the renderer would run another tree's install" \
+      "rm $COMPOSER_MODULES && (cd $REPO/remotion-composer && npm ci)"
   elif [[ ! -d "$COMPOSER_MODULES" ]]; then
-    pf_bad "node_modules" "missing; npm ci in $REPO/remotion-composer"
+    pf_bad "node_modules" "missing" \
+      "cd $REPO/remotion-composer && npm ci"
   elif [[ ! -x "$COMPOSER_MODULES/.bin/remotion" ]]; then
-    pf_bad "node_modules" "present but no remotion binary — a partial install renders nothing"
+    pf_bad "node_modules" "present but no remotion binary — a partial install renders nothing" \
+      "cd $REPO/remotion-composer && npm ci"
   else
     pf_ok "node_modules" "real directory, remotion present"
   fi
@@ -546,7 +629,8 @@ preflight() {
   if [[ "$ps_out" == *"AC Power"* ]]; then
     pf_ok "power" "on mains"
   else
-    pf_bad "power" "on BATTERY (${RUN_CHARGE:-?}) — the sleep policy below only applies on AC, so on battery this Mac sleeps after a minute"
+    pf_bad "power" "on BATTERY (${RUN_CHARGE:-?}) — the sleep policy below only applies on AC, so on battery this Mac sleeps after a minute" \
+      "PLUG IN THE CHARGER AND OPEN THE LID. This one costs the whole night: the run REFUSES on battery, and it did on 2026-12-04 and 2026-12-11"
     PF_SLEEP_RISK=1
   fi
 
@@ -586,7 +670,8 @@ preflight() {
   if [[ "$ac_sleep" == "0" ]]; then
     pf_ok "sleep policy" "AC sleep 0 — the Mac stays awake on mains"
   else
-    pf_bad "sleep policy" "AC sleep is '${ac_sleep:-unreadable}', not 0 — the Mac sleeps mid-run and launchd does not wake it. Fix: sudo pmset -c sleep 0 displaysleep 10"
+    pf_bad "sleep policy" "AC sleep is '${ac_sleep:-unreadable}', not 0 — the Mac sleeps mid-run and launchd does not wake it" \
+      "sudo pmset -c sleep 0 displaysleep 10"
     PF_SLEEP_RISK=1
   fi
 
@@ -609,7 +694,8 @@ preflight() {
     else
       loaded=0
       missing=$((missing + 1))
-      pf_bad "agent $label" "not loaded — it will never fire"
+      pf_bad "agent $label" "not loaded — it will never fire" \
+        "launchctl bootstrap gui/$(id -u) $REPO/launchd/$label.plist"
     fi
   done
   [[ "$missing" == "0" ]] && pf_ok "agents" \
@@ -624,7 +710,8 @@ preflight() {
   if [[ -n "$free_gb" && "$free_gb" -ge 40 ]]; then
     pf_ok "disk" "${free_gb} GB free"
   else
-    pf_bad "disk" "${free_gb:-?} GB free, under the 40 GB a film needs"
+    pf_bad "disk" "${free_gb:-?} GB free, under the 40 GB a film needs" \
+      "$REPO/.venv/bin/python $REPO/scripts/retain_renders.py --apply"
   fi
 
   # WHERE THE SPACE IS, when there is not enough of it. A film leaves ~12 GB
@@ -643,7 +730,8 @@ preflight() {
   if [[ -x "$PY" ]]; then
     pf_ok "python" "$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
   else
-    pf_bad "python" "no $PY — this tree has no .venv, and the checks below cannot run"
+    pf_bad "python" "no $PY — this tree has no .venv, and the checks below cannot run" \
+      "cd $REPO && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
     pf_skip "telegram" "no interpreter"
     pf_skip "youtube" "no interpreter"
     pf_skip "pixazo" "no interpreter"
@@ -690,14 +778,16 @@ PY
   if [[ "$tg" == *"notify:ok"* && "$tg" == *"gate:ok"* ]]; then
     pf_ok "telegram" "both bots answer"
   else
-    pf_bad "telegram" "${tg:-no answer} — the gate bot and the notify bot are separate tokens"
+    pf_bad "telegram" "${tg:-no answer} — the gate bot and the notify bot are separate tokens" \
+      "check TELEGRAM_BOT_TOKEN and TELEGRAM_DOCS_BOT_TOKEN in ~/Developer/wak3up-docs/.env; a RemoteDisconnected is usually transient, so re-run --preflight before changing anything"
   fi
 
   # ── YouTube ────────────────────────────────────────────────────────────
   if [[ -x "$PY" ]] && "$PY" "$REPO/scripts/check_youtube_auth.py" >/dev/null 2>&1; then
     pf_ok "youtube" "token valid and refreshing"
   else
-    pf_bad "youtube" "scripts/check_youtube_auth.py says no — six months of disuse expires it"
+    pf_bad "youtube" "scripts/check_youtube_auth.py says no — six months of disuse expires it" \
+      "$REPO/.venv/bin/python $HOME/Developer/wak3up-docs/publish/yt_authorize.py (needs a browser)"
   fi
 
   # ── Pixazo, key and cap ────────────────────────────────────────────────
@@ -716,7 +806,8 @@ PY
   if [[ "$px" == ok* ]]; then
     pf_ok "pixazo" "${px#ok } images used this month"
   else
-    pf_bad "pixazo" "${px:-unreadable} — a refusal mid-run wastes the stage that asked"
+    pf_bad "pixazo" "${px:-unreadable} — a refusal mid-run wastes the stage that asked" \
+      "nothing tonight if the monthly cap is simply spent — the illustration gate falls back to the bank; check the key in .env if it reads unreadable"
   fi
 
   # ── the 2.5D path, CONDITIONAL ON USE ──────────────────────────────────
@@ -728,19 +819,22 @@ PY
        "$REPO"/pipeline_defs/*.yaml 2>/dev/null; then
     local depth_py="$REPO/.venv-depth/bin/python" ver
     if [[ ! -x "$depth_py" ]]; then
-      pf_bad "2.5D interpreter" "no $depth_py; DepthFlow needs typing.Self and the pipeline venv is 3.10"
+      pf_bad "2.5D interpreter" "no $depth_py; DepthFlow needs typing.Self and the pipeline venv is 3.10" \
+        "cd $REPO && python3.12 -m venv .venv-depth && .venv-depth/bin/pip install -r requirements-depth.txt"
     else
       ver="$("$depth_py" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
       if [[ "${ver%%.*}" -ge 3 && "${ver#*.}" -ge 11 ]]; then
         pf_ok "2.5D interpreter" "python $ver"
       else
-        pf_bad "2.5D interpreter" "python $ver, under the 3.11 DepthFlow needs"
+        pf_bad "2.5D interpreter" "python $ver, under the 3.11 DepthFlow needs" \
+          "rebuild .venv-depth with python3.12"
       fi
     fi
     if compgen -G "$HOME/.cache/huggingface/**/*Depth-Anything-V2-Small*" >/dev/null 2>&1; then
       pf_ok "depth weights" "in the HF cache"
     else
-      pf_bad "depth weights" "not in ~/.cache/huggingface — a 95 MB download mid-run is a surprise"
+      pf_bad "depth weights" "not in ~/.cache/huggingface — a 95 MB download mid-run is a surprise" \
+        "$REPO/.venv-depth/bin/python -c \"from transformers import pipeline; pipeline('depth-estimation', model='depth-anything/Depth-Anything-V2-Small-hf')\""
     fi
   else
     pf_skip "2.5D" "nothing in the weekly chain reaches the builder, so its dependencies are not required tonight"
@@ -762,13 +856,89 @@ and not at all while it sleeps. Plug in, and:
 <code>sudo pmset -c sleep 0 displaysleep 10</code>
 "
   fi
+  local todo=""
+  if (( ${#PF_ACTIONS[@]} > 0 )); then
+    todo="
+<b>Do this:</b>
+$(printf '· %s\n' "${PF_ACTIONS[@]}")
+"
+  fi
   say "preflight: $PF_FAIL failure(s), sleep risk $PF_SLEEP_RISK"
   notify "$verdict
-$loud
+$loud$todo
 <pre>$body</pre>
 
 Fix tonight and re-run: <code>scripts/run_weekly.sh --preflight</code>"
   [[ "$PF_FAIL" == "0" ]] && return 0 || return 1
+}
+
+
+# ── the hour before: the one thing that can still be fixed ───────────────
+#
+# WHY A SECOND CHECK EXISTS, against the preflight plist's own old comment.
+#
+# That comment said "a check at 18:00 Friday would be a notification that
+# Friday is already lost", and for an expired token or a missing node_modules
+# it is right — those need a browser or an npm ci. But the thing that
+# actually lost two Fridays is not in that category:
+#
+#   2026-12-04 19:07  REFUSED: on battery (59%) — plug in, open the lid
+#   2026-12-11 19:09  REFUSED: on battery (10%) — plug in, open the lid
+#
+# Both had a Thursday preflight that said BATTERY, in writing, on Telegram,
+# 22 hours earlier. The fix takes ten seconds and has to be done by a person
+# standing next to the machine, which is exactly the kind of thing a
+# reminder an hour before is for and a reminder a day before is not.
+#
+# So this checks only what can still be changed at 18:00 and says the one
+# sentence. It opens no model, takes no lock, picks no topic.
+remind() {
+  local ps_out charge ac_sleep free_gb ready=1 lines=()
+
+  ps_out="$(pmset -g ps 2>/dev/null)"
+  charge="$(printf '%s' "$ps_out" | grep -oE '[0-9]+%' | head -1)"
+  if [[ "$ps_out" == *"AC Power"* ]]; then
+    lines+=("✓ on mains${charge:+ ($charge)}")
+  else
+    lines+=("✗ ON BATTERY${charge:+ ($charge)} — the run REFUSES on battery")
+    ready=0
+  fi
+
+  ac_sleep="$(pmset -g custom 2>/dev/null | awk '
+      /^AC Power:/ {ac = 1; next}
+      /^[^ ]/      {ac = 0}
+      ac && $1 == "sleep" {print $2; exit}')"
+  if [[ "$ac_sleep" == "0" ]]; then
+    lines+=("✓ the Mac stays awake on mains")
+  else
+    lines+=("✗ AC sleep is '${ac_sleep:-unreadable}', not 0 — sudo pmset -c sleep 0 displaysleep 10")
+    ready=0
+  fi
+
+  free_gb="$(df -g "$REPO" 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [[ -n "$free_gb" && "$free_gb" -lt 40 ]]; then
+    lines+=("✗ ${free_gb} GB free, under the 40 GB a film needs — scripts/retain_renders.py --apply")
+    ready=0
+  else
+    lines+=("✓ ${free_gb:-?} GB free")
+  fi
+
+  say "reminder: $(if (( ready )); then echo ready; else echo NOT READY; fi)"
+  printf '  %s\n' "${lines[@]}"
+
+  if (( ready )); then
+    notify "<b>Tonight's film starts in one hour.</b>
+Nothing to do — the Mac is plugged in and awake.
+
+<pre>$(printf '%s\n' "${lines[@]}")</pre>"
+  else
+    notify "<b>⚠ PLUG IN AND OPEN THE LID — the run starts in one hour.</b>
+On battery the run refuses outright and there is no film this week. That is
+what happened on 2026-12-04 and 2026-12-11.
+
+<pre>$(printf '%s\n' "${lines[@]}")</pre>"
+  fi
+  return $(( ready ? 0 : 1 ))
 }
 
 # ── preflight exits here: no lock, no caffeinate, no topic, no model ─────
@@ -778,6 +948,14 @@ Fix tonight and re-run: <code>scripts/run_weekly.sh --preflight</code>"
 # a check whose whole job is to list everything that needs fixing tonight.
 if [[ "$PREFLIGHT" == "1" ]]; then
   preflight
+  exit $?
+fi
+
+# The hour-before reminder exits here for the same reasons: no lock, no
+# caffeinate, no topic, no model. It must be able to run while a real run is
+# somehow still going.
+if [[ "$REMIND" == "1" ]]; then
+  remind
   exit $?
 fi
 
@@ -975,10 +1153,90 @@ reconcile_stage() {
   return 0
 }
 
+# ── a deterministic step, with a result record of its own ────────────────
+#
+# THE MODEL STAGE ENDS AT ITS DECISION. Everything downstream of a decision
+# that a shell can compute belongs here, not inside a `claude -p` stage, and
+# the audit of 2026-12-17 counted what the alternative costs: the 2026-12-16
+# edit stage spent its whole 81-turn cap producing a valid 151-cut EDL and
+# was then FAILED because three arithmetic outputs were missing — props, mix
+# and mix report, ninety seconds of shell. The 2026-12-16 assets stage was
+# failed twice for a bed fetch and a bank build.
+#
+# Each step leaves `<name>_step.json` beside the stage records, so a step
+# that quietly did nothing is as visible as a stage that did: rc, seconds,
+# and the one line it reported. `fatal` says whether the film stops.
+runner_step() {
+  local name="$1" fatal="$2"; shift 2
+  local t0 t1 rc log record
+  log="$LOGDIR/$name.log"
+  record="$LOGDIR/${name}_step.json"
+  t0=$(date +%s)
+  "$@" > "$log" 2>&1
+  rc=$?
+  t1=$(date +%s)
+  "$PY" - "$record" "$name" "$rc" "$((t1 - t0))" "$log" <<'STEPEOF'
+import json, sys
+from pathlib import Path
+record, name, rc, secs, log = sys.argv[1:6]
+text = Path(log).read_text(errors="replace") if Path(log).exists() else ""
+tail = [l for l in text.splitlines() if l.strip()][-3:]
+Path(record).write_text(json.dumps({
+    "step": name,
+    "exit_code": int(rc),
+    "seconds": int(secs),
+    "log": log,
+    "last_lines": tail,
+}, indent=1) + "\n")
+STEPEOF
+  if (( rc == 0 )); then
+    say "$name: ok ($((t1 - t0))s)"
+    return 0
+  fi
+  if [[ "$fatal" == "fatal" ]]; then
+    fail "$name" "$(tail -10 "$log")"
+  fi
+  say "$name: exited $rc in $((t1 - t0))s — NOT fatal, carrying on"
+  say "$(tail -3 "$log")"
+  return "$rc"
+}
+
+# ── A PID IS NOT AN IDENTITY ─────────────────────────────────────────────
+#
+# TWO STAGES HAVE BEEN KILLED BY A WATCHDOG THAT WAS NOT THEIRS:
+#
+#   2026-11-14 10:49  edit        died at 39 seconds, no record, no error
+#   2026-12-16 15:43  scene_plan  died at 22 seconds, 0-byte record
+#
+# Both look like nothing at all in the log: `usage: edit, 39s wall` and then
+# FAILED. The mechanism was found on 2026-12-16 — three orphaned wall-cap
+# watchdogs were still running on this machine (84133, 94311, 95163), left
+# behind when earlier runs were killed mid-stage. Each was sleeping out its
+# budget holding a `$cpid` from a run that no longer existed, and macOS
+# recycles pids. When one woke up it sent TERM to whatever now held that
+# number, which both times was the next run's `claude -p`.
+#
+# So a watchdog asks two questions before it signals anything:
+#
+#   1. is the run that started me still alive? An orphan answers no and
+#      exits without signalling, which closes the whole class.
+#   2. is this pid still the process I was started for? `lstart` is the
+#      process's start time and it does not survive recycling, so a pid
+#      that has been reused has a different one.
+#
+# Either answer alone would have prevented both deaths. Both are cheap.
+process_start() { ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ *//'; }
+
+same_process() {  # pid, the start time it had when we started watching it
+  local pid="$1" want="$2" now
+  now="$(process_start "$pid")"
+  [[ -n "$now" && "$now" == "$want" ]]
+}
+
 claude_stage() {
   local name="$1" base="$2" prompt="$3" cap="${4:-0}"
   local attempt=1 resumes=0 rc t0 t1 classified kind secs resets back
-  local wall_var wall_min wall_s cpid wpid marker
+  local wall_var wall_min wall_s cpid wpid marker sid cstart
   local -a args
 
   # THE WALL CAP. macOS ships no timeout(1) and no gtimeout, so the watchdog
@@ -991,7 +1249,17 @@ claude_stage() {
   wall_s=$(( wall_min * 60 ))
 
   while true; do
-    args=(-p "$prompt" --permission-mode acceptEdits --output-format json)
+    # ── NAME THE SESSION BEFORE IT STARTS ────────────────────────────────
+    #
+    # Six 0-byte result records — assets on 2026-11-11, -13 and -20, script
+    # on 2026-11-27, scene_plan and assets on 2026-12-16 — and in every one
+    # of them the session id was only ever IN the record that was never
+    # written, so the transcript holding the figures could not be found
+    # afterwards either. Generated here, passed to the CLI, and handed to
+    # stage_usage.py whether the stage finishes or not.
+    sid="$(uuidgen | tr 'A-Z' 'a-z')"
+    args=(-p "$prompt" --permission-mode acceptEdits --output-format json
+          --session-id "$sid")
     (( cap > 0 )) && args+=(--max-turns "$cap")
     marker="$base.timedout"
     rm -f "$marker"
@@ -1002,11 +1270,18 @@ claude_stage() {
     # on, and the watchdog is the only thing conditional on a wall cap.
     claude "${args[@]}" > "$base.json" 2> "$base.err" &
     cpid=$!
+    cstart="$(process_start "$cpid")"
     wpid=""
     if (( wall_s > 0 )); then
       (
         sleep "$wall_s"
-        if kill -0 "$cpid" 2>/dev/null; then
+        # NOT `kill -0`, which only asks whether SOMETHING holds this pid.
+        # See "A PID IS NOT AN IDENTITY" above: two stages have been killed
+        # by an orphaned watchdog signalling a recycled pid.
+        if ! kill -0 "$RUNPID" 2>/dev/null; then
+          exit 0            # orphan: the run that started me is gone
+        fi
+        if same_process "$cpid" "$cstart"; then
           : > "$marker"
           kill -TERM "$cpid" 2>/dev/null
           # LET IT WRITE ITS RESULT. TERM then ten seconds then KILL left
@@ -1017,21 +1292,32 @@ claude_stage() {
           # is the PROCESS EXITING rather than the file appearing: a file
           # that is non-empty may still be half-written, and the only moment
           # the record is certainly complete is after the writer is gone.
-          for _ in $(seq 1 30); do
-            kill -0 "$cpid" 2>/dev/null || break
+          for _ in $(seq 1 "$WALL_GRACE_SECONDS"); do
+            same_process "$cpid" "$cstart" || break
             sleep 1
           done
-          kill -KILL "$cpid" 2>/dev/null
+          # Asked again: the thirty seconds are long enough for the stage to
+          # exit and the pid to be handed to something else.
+          if same_process "$cpid" "$cstart"; then
+            kill -KILL "$cpid" 2>/dev/null
+          fi
         fi
       ) &
       wpid=$!
     fi
+    # THE WATCHDOG DIES WITH THE RUN, not only with a clean stage. The three
+    # orphans found on 2026-12-16 were left by runs killed between these two
+    # lines; the kill below only ever ran on the happy path.
+    trap 'kill "$wpid" 2>/dev/null' EXIT INT TERM
     wait "$cpid"
     rc=$?
     if [[ -n "$wpid" ]]; then
       kill "$wpid" 2>/dev/null
       wait "$wpid" 2>/dev/null
     fi
+    # Back to the run's own cleanup, so the lock is still removed on exit.
+    trap cleanup EXIT
+    trap - INT TERM
     t1=$(date +%s)
 
     # `--wall-min` so an empty result record can be reported as what it is
@@ -1039,7 +1325,7 @@ claude_stage() {
     # disk at this point; the WALL_CLOCK DECISION below removes it.
     "$PY" "$REPO/scripts/stage_usage.py" "$base.json" \
       --stage "$name" --seconds $((t1 - t0)) --attempt "$attempt" \
-      --wall-min "$wall_min" \
+      --wall-min "$wall_min" --session-id "$sid" \
       --ledger "$LOGDIR/usage.jsonl" --report "$base.log" || true
 
     # WHAT KIND OF STOP WAS IT. Asked before the exit code is trusted,
@@ -1306,6 +1592,12 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   rm -rf "$LOCK" && mkdir "$LOCK"
 fi
 echo $$ > "$LOCK/pid"
+#: THIS run. A wall-cap watchdog checks that this process is still alive
+#: before it signals anything: `$$` inside the watchdog's subshell is this
+#: same number, so it has to be captured where it cannot be mistaken for the
+#: subshell's own. An orphan from a dead run answers `kill -0` with failure
+#: and exits without touching a recycled pid.
+RUNPID=$$
 cleanup() { rm -rf "$LOCK"; }
 trap cleanup EXIT
 
@@ -1971,6 +2263,45 @@ bot; see the README." ;;
 done
 fi
 
+# ── 3a. the lexicon, which is a SCRIPT-STAGE job the assets stage was doing ─
+#
+# `scripts/build_narration_lexicon.py` says so in its own first line: "RUN
+# THIS AT THE SCRIPT STAGE, not at synthesis. A name the voice mangles is a
+# script problem with a script fix, and the cheapest moment to find out is
+# while the act is still being written." It was in the ASSETS prompt, four
+# stages later, as one more thing for a model to remember — and on
+# 2026-12-16 the assets stage read the script, worked out that re-running it
+# would erase the owner's ruling on eleven Japanese names, and refused. It
+# was right, and none of that was a decision anybody needed a model for.
+#
+# It runs here, after the script is approved and before anything is built
+# from it, as a plain step.
+#
+# NOT FATAL. It exits non-zero on a name it could not resolve, and the fix
+# for that is a `pronunciation_guide` in the script — a person's judgement,
+# not the runner's. The fallback is the raw name through the phonemizer,
+# which is what every film before the lexicon existed shipped with. So an
+# unresolved name is REPORTED, loudly, to somebody who is awake because they
+# have just answered the gate, and the film carries on.
+if [[ "$SMOKE" != "1" && "$DRY_RUN" != "1" ]]; then
+  say "lexicon (saying each proper noun to the real voice)"
+  if ! runner_step lexicon nonfatal \
+        "$PY" "$REPO/scripts/build_narration_lexicon.py" --project "$SLUG"; then
+    notify "<b>the lexicon has names it could not resolve</b>
+film: $SLUG
+
+<pre>$(grep -E '^  (UNRESOLVED|UNCERTAIN)' "$LOGDIR/lexicon.log" | head -12)</pre>
+
+The film CARRIES ON — an unresolved name falls back to the raw spelling
+through the phonemizer, which is what every film before the lexicon shipped
+with. The fix is a <code>pronunciation_guide</code> in the script, which is
+a judgement rather than a measurement.
+
+projects/$SLUG/artifacts/lexicon.json has what it did resolve."
+  fi
+  say "$(grep -E 'respelled|read correctly' "$LOGDIR/lexicon.log" | tail -1)"
+fi
+
 # ── 4. the film, one capped stage at a time ──────────────────────────────
 #
 # WHY FOUR STAGES AND NOT ONE. This was a single `claude -p` call told to go
@@ -2083,23 +2414,11 @@ exactly ONE met all three. Ingest the new ones so next week starts with
 more, and measure_music.py refuses an audition with fewer than four
 distinct tracks.
 
-BEFORE synthesising, run
-
-    .venv/bin/python scripts/build_narration_lexicon.py --project $SLUG
-
-A RE-RUN IS SAFE NOW. It used to rebuild the file from scratch, so running
-it a second time erased anything a person had added — on 2026-12-16 it would
-have dropped the owner's ruling on eleven Japanese names, and the stage read
-the code, saw that, and refused to run it. It was right. A word carrying an
-entry, or a read_correctly row somebody RULED rather than measured, is no
-longer re-probed, and every key this script does not author is carried
-forward.
-
-which says each proper noun to the real voice, transcribes it, and respells
-only the ones a transcriber actually misheard. It exits non-zero on a name it
-could not resolve, and the fix for that is a \`pronunciation_guide\` in the
-script — not a respelling you invent. synthesize_narration.py applies the
-result; it changes only what is SPOKEN and never the script's own text.
+THE LEXICON IS ALREADY BUILT. The runner derives it right after the script
+gate — it is a script-stage job, which the script says in its own first line
+— so projects/$SLUG/artifacts/lexicon.json is on disk before you start. Do
+not run scripts/build_narration_lexicon.py; synthesize_narration.py applies
+the file, and a word carrying a ruling somebody made by hand is settled.
 
 Write the checkpoint and STOP. Do not build the edit."
 

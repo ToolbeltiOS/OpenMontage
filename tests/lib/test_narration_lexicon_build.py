@@ -301,11 +301,36 @@ class TestSynthesisActuallySpeaksIt:
 
 
 class TestTheDerivationIsWiredIn:
-    def test_the_weekly_asset_stage_derives_the_lexicon(self):
-        body = "\n".join(
-            ln for ln in (ROOT / "scripts" / "run_weekly.sh").read_text(
-            ).splitlines() if not ln.strip().startswith("#"))
-        assert "scripts/build_narration_lexicon.py --project $SLUG" in body
+    def test_the_runner_derives_the_lexicon_not_a_model_stage(self):
+        """ITS OWN FIRST LINE SAYS WHERE IT BELONGS: "RUN THIS AT THE SCRIPT
+        STAGE, not at synthesis." It was in the ASSETS prompt, four stages
+        later, as one more thing for a model to remember. Since 2026-12-17
+        the runner runs it as a step of its own, right after the gate.
+        """
+        body = (ROOT / "scripts" / "run_weekly.sh").read_text()
+        code = "\n".join(ln for ln in body.splitlines()
+                         if not ln.strip().startswith("#"))
+        assert 'runner_step lexicon nonfatal' in code
+        assert '"$REPO/scripts/build_narration_lexicon.py" --project "$SLUG"' \
+            in code
+
+    def test_it_runs_after_the_gate_and_before_anything_is_built(self):
+        body = (ROOT / "scripts" / "run_weekly.sh").read_text()
+        assert body.index("script gate (up to") < \
+            body.index("runner_step lexicon")
+        assert body.index("runner_step lexicon") < \
+            body.index("pipeline_stage scene_plan")
+
+    def test_an_unresolved_name_does_not_fail_the_film(self):
+        """It exits non-zero on a name it could not resolve, and the fix is a
+        `pronunciation_guide` — a person's judgement. The fallback is the raw
+        spelling through the phonemizer, which is what every film before the
+        lexicon existed shipped with."""
+        body = (ROOT / "scripts" / "run_weekly.sh").read_text()
+        assert "runner_step lexicon nonfatal" in body
+        block = body[body.index("runner_step lexicon"):]
+        assert "could not resolve" in block[:1200]
+        assert "CARRIES ON" in block[:1200]
 
     def test_the_director_sends_the_writer_to_a_guide_not_a_respelling(self):
         """The one instruction that keeps the pipeline honest.

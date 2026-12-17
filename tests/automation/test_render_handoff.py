@@ -165,8 +165,8 @@ class TestEveryModelStageIsCapped:
     # and 61 SDK turns on a real 158-scene film, each plus a third. The
     # derivation lives beside the caps in run_weekly.sh and is asserted by
     # tests/automation/test_cap_hit_after_finishing.py.
-    CAPS = {"research": 40, "proposal": 25, "script": 120,
-            "scene_plan": 55, "assets": 30, "edit": 81}
+    CAPS = {"research": 136, "proposal": 60, "script": 172,
+            "scene_plan": 112, "assets": 90, "edit": 264}
 
     @pytest.mark.parametrize("stage,cap", sorted(CAPS.items()))
     def test_the_cap_is_defined(self, runner, stage, cap):

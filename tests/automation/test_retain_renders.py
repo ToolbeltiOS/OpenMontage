@@ -185,8 +185,22 @@ class TestThePreflightSaysWhereTheSpaceIs:
     def test_it_reports_without_applying(self):
         runner = (ROOT / "scripts" / "run_weekly.sh").read_text()
         assert self.CALL.search(runner), "the preflight does not survey"
-        assert not re.search(r'retain_renders\.py"?\s+--apply', runner), (
-            "a preflight must not delete anything")
+        # IT MAY NAME IT; IT MAY NOT RUN IT. Since 2026-12-17 every
+        # preflight FAIL carries the one action that clears it, and for the
+        # disk that action IS `retain_renders.py --apply` — as text, in a
+        # pf_bad argument, for a person to run. The property this protects
+        # is that the preflight never EXECUTES it, so the test looks for an
+        # invocation rather than for the characters.
+        for line in runner.splitlines():
+            if "retain_renders.py" not in line or "--apply" not in line:
+                continue
+            stripped = line.strip()
+            quoted = (stripped.startswith('"') or stripped.startswith("#")
+                      or stripped.startswith('lines+=("')
+                      or stripped.startswith("pf_bad "))
+            assert quoted, (
+                f"a preflight must not delete anything, and this line looks "
+                f"like it runs the deletion: {stripped[:90]}")
 
     def test_it_is_reported_beside_the_disk_check(self):
         runner = (ROOT / "scripts" / "run_weekly.sh").read_text()

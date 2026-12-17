@@ -24,10 +24,23 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 RUN_WEEKLY = (ROOT / "scripts" / "run_weekly.sh").read_text()
 
-#: The caps as they stand. A change here is a change to the film's cost and
-#: its failure modes, so it comes with a row in the table above them.
-CAPS = {"RESEARCH": 40, "PROPOSAL": 25, "SCRIPT": 120, "SCENE_PLAN": 55,
-        "ASSETS": 30, "EDIT": 81, "NOTES": 15}
+#: The caps as they stand — ASKED, not written. Since 2026-12-17 every cap
+#: is derived by lib/stage_caps.derive() from the measurements in
+#: config/stage_caps.json, so a literal here would be a second reader of one
+#: thing and would have to be edited in step with the first. A change to a
+#: cap is still a change to the film's cost and its failure modes; it is now
+#: made by changing the MEASUREMENT, which is the only thing that should be
+#: able to move one.
+def _derived():
+    import sys
+    sys.path.insert(0, str(ROOT / "lib"))
+    import stage_caps
+
+    return {stage.upper(): caps["turns"]
+            for stage, caps in stage_caps.derive().items()}
+
+
+CAPS = _derived()
 
 
 class TestTheCapsAreWhatWasMeasuredAgainst:

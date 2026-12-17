@@ -69,8 +69,14 @@ try:                                    # lib/ on sys.path, as the scripts do
 except ImportError:                     # imported as the package `lib`
     from lib import checkpoint as C     # type: ignore[no-redef]
 
-#: The one stage whose checkpoint is a human's answer, not a record of work.
-NEVER_RECONCILED = ("script",)
+#: The one stage whose `completed` checkpoint is a HUMAN'S ANSWER rather
+#: than a record of work. It is still reconciled — but only as far as its
+#: gate, never through it. See `reconcile`.
+GATED = ("script",)
+
+#: Kept as the old name: nothing imports it, and the rule it stood for is
+#: intact. A runner may not write `completed` + `human_approved` for these.
+NEVER_RECONCILED = GATED
 
 #: Statuses this step is entitled to replace. `awaiting_human` is absent on
 #: purpose, and so is anything unrecognised.
@@ -176,13 +182,6 @@ def reconcile(projects_dir: Path, project: str, stage: str,
     projects_dir = Path(projects_dir)
     lines: list[str] = []
 
-    if stage in NEVER_RECONCILED:
-        return 1, "REFUSED", [
-            f"{stage}: this stage's checkpoint carries human_approved, which "
-            f"is the owner's reply at the gate and nothing else.",
-            "A runner that writes it is the self-approval hole reopened. "
-            "Nothing was touched."]
-
     name = C.CANONICAL_STAGE_ARTIFACTS.get(stage)
     if not name:
         return 1, "UNKNOWN STAGE", [
@@ -224,6 +223,61 @@ def reconcile(projects_dir: Path, project: str, stage: str,
 
     now = fingerprint(path)
     existing = C.read_checkpoint(projects_dir, project, stage)
+
+    # ── A GATED STAGE IS RECONCILED AS FAR AS ITS GATE, AND NO FURTHER ────
+    #
+    # This used to be a blanket refusal, and the refusal was right about the
+    # thing it protected: the script checkpoint's `human_approved` is the
+    # owner's Telegram reply and nothing else, and a runner that writes it
+    # means a --resume skips the only human gate in the pipeline. That hole
+    # opened on 2026-11-12 and cost $24.55.
+    #
+    # But refusing to write ANYTHING cost more. On 2026-11-27 the script
+    # stage was killed by the 60-minute wall cap with all six sections
+    # written and lint-clean. The artifact validated. The reconciler
+    # refused, the runner failed the stage, THE GATE NEVER POSTED, and the
+    # film sat for nineteen days until a human wrote the checkpoint by hand.
+    # The script was never the problem; the bookkeeping was.
+    #
+    # So: `awaiting_human`, which is exactly what the artifact supports. The
+    # work is on disk and recorded as such; nobody has approved it; the gate
+    # still has to post and its "ok" is still the only thing that writes
+    # `completed`. `stage_done` counts only `completed`, so a resume asks
+    # again rather than walking past.
+    if stage in GATED:
+        if existing and existing.get("status") == "completed":
+            return 0, "ALREADY APPROVED", [
+                f"{stage}: its checkpoint says completed, which only the "
+                f"gate's own approval writes. Nothing was touched."]
+        if existing and existing.get("status") == "awaiting_human":
+            return 0, "AT ITS GATE", [
+                f"{stage}: already awaiting_human with {path.name} on disk "
+                f"({now['bytes']} bytes). The gate is what happens next."]
+        metadata = stamp_fingerprints(
+            (existing or {}).get("metadata"), {name: path})
+        metadata["reconciled_by"] = (
+            "the runner, from the artifact on disk — AWAITING_HUMAN ONLY. "
+            "No approval is recorded here: the gate has not run.")
+        try:
+            written = C.write_checkpoint(
+                projects_dir, project, stage, "awaiting_human", {name: blob},
+                pipeline_type=(existing or {}).get("pipeline_type"),
+                style_playbook=(existing or {}).get("style_playbook"),
+                human_approval_required=True,
+                human_approved=False,
+                metadata=metadata)
+        except Exception as error:                    # noqa: BLE001
+            return 1, "REFUSED BY THE CHECKPOINT RULES", [
+                f"{stage}: {path.name} validates, but the checkpoint was "
+                f"refused:",
+                f"  {str(error).strip().splitlines()[0][:400]}",
+                "Nothing was written."]
+        return 0, "AWAITING HUMAN", [
+            f"{stage}: {path.name} validates ({now['bytes']} bytes) and the "
+            f"stage was cut off before it could checkpoint.",
+            f"  -> wrote {written.name} as awaiting_human. This is NOT an "
+            f"approval: the gate posts next and only its reply writes "
+            f"completed."]
 
     if existing:
         status = existing.get("status")

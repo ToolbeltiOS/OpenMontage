@@ -145,15 +145,34 @@ class TestTheCaps:
     def runner(self) -> str:
         return RUNNER.read_text()
 
-    @pytest.mark.parametrize("stage,minutes", [
-        ("RESEARCH", 25), ("PROPOSAL", 20), ("SCRIPT", 60),
-        ("SCENE_PLAN", 40), ("ASSETS", 60), ("EDIT", 60)])
-    def test_the_owners_wall_cap(self, runner, stage, minutes):
-        assert f'WALL_{stage}="${{WALL_{stage}:-{minutes}}}"' in runner
+    @pytest.mark.parametrize("stage", ["research", "proposal", "script",
+                                       "scene_plan", "assets", "edit"])
+    def test_the_wall_cap_is_the_one_the_measurement_derives(self, runner,
+                                                            stage):
+        """NOT A NUMBER WRITTEN HERE. config/stage_caps.json records what was
+        measured; lib/stage_caps.py applies the rule; this asserts the shell
+        default is the result. Changing a cap means changing the
+        measurement."""
+        import sys
+        sys.path.insert(0, str(ROOT / "lib"))
+        import stage_caps
 
-    def test_the_turn_caps_survive_as_a_runaway_stop(self, runner):
-        for name, cap in (("RESEARCH", 40), ("PROPOSAL", 25), ("SCRIPT", 120)):
-            assert f'TURNS_{name}="${{TURNS_{name}:-{cap}}}"' in runner
+        want = stage_caps.derive()[stage]["wall_min"]
+        key = stage.upper()
+        assert f'WALL_{key}="${{WALL_{key}:-{want}}}"' in runner
+
+    @pytest.mark.parametrize("stage", ["research", "proposal", "script",
+                                       "scene_plan", "assets", "edit",
+                                       "notes"])
+    def test_the_turn_cap_is_the_one_the_measurement_derives(self, runner,
+                                                             stage):
+        import sys
+        sys.path.insert(0, str(ROOT / "lib"))
+        import stage_caps
+
+        want = stage_caps.derive()[stage]["turns"]
+        key = stage.upper()
+        assert f'TURNS_{key}="${{TURNS_{key}:-{want}}}"' in runner
 
     def test_the_measurement_is_recorded_beside_both(self, runner):
         flat = " ".join(runner.replace("#:", " ").split())

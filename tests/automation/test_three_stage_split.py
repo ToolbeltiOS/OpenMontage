@@ -31,15 +31,25 @@ def weekly() -> str:
     return WEEKLY.read_text()
 
 
+#: CAPS ARE DERIVED, NOT WRITTEN — config/stage_caps.json + lib/stage_caps.py,
+#: since 2026-12-17. A literal here would be a second reader of one thing.
+def derived_caps():
+    import sys
+    sys.path.insert(0, str(ROOT / "lib"))
+    import stage_caps
+
+    return stage_caps.derive()
+
+
 class TestTheThreeCaps:
     """The numbers, and the derivation beside them."""
 
     def test_each_stage_has_its_own_cap(self, weekly):
         # 40, not the derived 30: raised on 2026-11-11 as a MARGIN after
         # research finished at SDK 29 of 30 with one turn to spare.
-        assert 'TURNS_RESEARCH="${TURNS_RESEARCH:-40}"' in weekly
-        assert 'TURNS_PROPOSAL="${TURNS_PROPOSAL:-25}"' in weekly
-        assert 'TURNS_SCRIPT="${TURNS_SCRIPT:-120}"' in weekly
+        for stage in ("RESEARCH", "PROPOSAL", "SCRIPT"):
+            want = derived_caps()[stage.lower()]["turns"]
+            assert f'TURNS_{stage}="${{TURNS_{stage}:-{want}}}"' in weekly
 
     def test_the_old_single_cap_of_sixty_is_gone(self):
         assert 'TURNS_SCRIPT:-60' not in WEEKLY.read_text()
@@ -54,7 +64,9 @@ class TestTheThreeCaps:
         pins that they sit ABOVE the caps they explain.
         """
         body = WEEKLY.read_text()
-        head = body[:body.index('TURNS_SCRIPT="${TURNS_SCRIPT:-120}"')]
+        head = body[:body.index('TURNS_SCRIPT="${TURNS_SCRIPT:-'
+                                 + str(derived_caps()["script"]["turns"])
+                                 + '}"')]
         for fact in ("SDK TURNS", "FIRST DERIVATION OF THEM WAS WRONG",
                      "transcript turns", "13 x 6 = 78",
                      "~24 SDK turns of real work"):

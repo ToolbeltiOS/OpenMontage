@@ -738,7 +738,8 @@ thing in the chain is the electricity.
 
 | when | what | where |
 |---|---|---|
-| Thu 21:00 | preflight: what Friday needs, on Telegram | `scripts/run_weekly.sh --preflight` |
+| Thu 21:00 | preflight: what Friday needs, on Telegram, each failure with the one action | `scripts/run_weekly.sh --preflight` |
+| Fri 18:00 | "plug in and open the lid — the run starts in one hour" | `scripts/run_weekly.sh --remind` |
 | Fri 19:00 | pick a topic, write the script | `scripts/run_weekly.sh` |
 | then | **the script gate** — Telegram, waits up to 12h | `scripts/telegram_gate.py` |
 | overnight | render, gate, deliver | `scripts/render_film.py` |

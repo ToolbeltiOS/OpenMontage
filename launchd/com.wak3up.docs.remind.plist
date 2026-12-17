@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.wak3up.docs.remind</string>
+
+    <!-- Friday 18:00 local, one hour before the run. Weekday 5 is Friday.
+
+         THIS CONTRADICTS THE PREFLIGHT PLIST'S OLD COMMENT ON PURPOSE.
+         That comment said "a check at 18:00 Friday would be a notification
+         that Friday is already lost", and for an expired YouTube token or a
+         missing node_modules it is right — those need a browser or an
+         npm ci, and an hour is not enough.
+
+         But the thing that actually lost two Fridays is not in that
+         category:
+
+           2026-12-04 19:07  REFUSED: on battery (59%) — plug in, open the lid
+           2026-12-11 19:09  REFUSED: on battery (10%) — plug in, open the lid
+
+         Both had a Thursday 21:00 preflight that said BATTERY, in writing,
+         on Telegram, 22 hours earlier. Both were read and not acted on. The
+         fix takes ten seconds and needs a person standing next to the
+         machine — which is what a reminder an hour before is for and what a
+         reminder a day before is not.
+
+         So this is NOT a second preflight. It checks only what can still be
+         changed at 18:00 — mains, the sleep policy, free disk — and sends
+         one sentence. No model, no lock, no topic, no render, so it cannot
+         collide with a run that is somehow still going. -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key><integer>5</integer>
+        <key>Hour</key><integer>18</integer>
+        <key>Minute</key><integer>0</integer>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/mac/Developer/wak3up-docs/runner/scripts/run_weekly.sh</string>
+        <string>--remind</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/mac/Developer/wak3up-docs/runner</string>
+
+    <key>StandardOutPath</key>
+    <string>/Users/mac/Developer/wak3up-docs/runner/logs/com.wak3up.docs.remind.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/mac/Developer/wak3up-docs/runner/logs/com.wak3up.docs.remind.err.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>REPO</key>
+        <string>/Users/mac/Developer/wak3up-docs/runner</string>
+        <key>RUN_BRANCH</key>
+        <string>automation</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Users/mac/.local/bin</string>
+        <key>HOME</key>
+        <string>/Users/mac</string>
+        <key>WAK3UP_DOCS_STATE</key>
+        <string>/Users/mac/Developer/wak3up-docs/state</string>
+    </dict>
+
+    <key>Nice</key><integer>5</integer>
+    <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>

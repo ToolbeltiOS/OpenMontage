@@ -1,0 +1,72 @@
+{
+ "note": "WHAT EVERY CAP IS DERIVED FROM. A cap is a RUNAWAY STOP, not a budget: it exists to stop a stage that has lost the plot, and a stage that is working must never meet it. Each entry records the largest COMPLETED run measured, the largest run that was KILLED at a cap, and where both figures come from. lib/stage_caps.derive() turns these into the numbers in scripts/run_weekly.sh, and tests/automation/test_caps_are_measured.py refuses a cap that does not equal the derivation. Change the measurement, not the number.",
+ "rule": {
+  "turns": "2 x the largest turn count measured, where a run killed AT the turn cap counts as at-least-that-many",
+  "wall_minutes": "1.5 x the longest COMPLETED run, but never below 1.5 x the longest run that was killed at a wall cap",
+  "rounding": "turns up to the next whole number; wall minutes up to the next 5"
+ },
+ "where_the_figures_come_from": "The table measured 2026-11-24 from every <stage>_stage.json of 2026-11-11, -13, -14, -20 and -21, which was carried as a comment in scripts/run_weekly.sh; plus logs/2026-11-27/*_stage.json and logs/2026-12-16/*_stage.json read directly on 2026-12-17. A FIRST VERSION OF THIS FILE USED ONLY THE 2026-11-27 AND 2026-12-16 RECORDS and therefore understated research (44 rather than 68), scene_plan, edit (82 rather than 132) and called the script stage unmeasured when three of its runs had completed. The older table is evidence and was being treated as prose.",
+ "the_unit_trap": "The cap is enforced by the CLI against ITS OWN counter, which is `num_turns` in the result record. The transcript has roughly 1.6 to 2.0 times as many assistant turns (edit 143/82, research 69/44, proposal 57/29, scene_plan 93/55; the 2026-11-11 script run was 99 transcript to 61 CLI). Every `turns_measured` below is in CLI units, and a figure converted from a transcript count is marked as converted. AND `num_turns` DESCRIBES ONLY THE LAST INVOCATION: the 2026-12-16 assets record says num_turns 1 over 7.4 seconds for a stage the runner clocked at 21m31s and $3.63, because the stage resumed after a usage limit and the record was overwritten.",
+ "stages": {
+  "research": {
+   "turns_measured": 68,
+   "turns_source": "completed at 68 against a cap of 80 (run #6, in the 2026-11-24 table). Also completed at 29 and at 44 (2026-11-27). KILLED at 41 against a cap of 40, which is why 40 was a budget.",
+   "killed_at_turns": 41,
+   "wall_measured_min": 12.4,
+   "wall_source": "2026-11-27 usage.jsonl, 12m24s, completed",
+   "killed_at_wall_min": null
+  },
+  "proposal": {
+   "turns_measured": 30,
+   "turns_source": "completed at 30 against a cap of 50 (2026-11-24 table). Also completed at 29 (2026-11-27). KILLED twice at 26 against a cap of 25.",
+   "killed_at_turns": 26,
+   "wall_measured_min": 8.7,
+   "wall_source": "2026-11-27 usage.jsonl, 8m44s, completed",
+   "killed_at_wall_min": null
+  },
+  "script": {
+   "turns_measured": 86,
+   "turns_source": "CONVERTED, and the only converted figure here. Three script stages completed at 15, 18 and 53 CLI turns (2026-11-24 table) — so the stage HAS been measured, contrary to the first version of this file. But the 2026-11-27 run, killed by the 60-minute wall cap with all six sections written, used 147 TRANSCRIPT turns counted by hand (docs/STAGE_RESULT_RECORD.md); at the observed 1.7 ratio that is about 86 CLI turns, and it is a floor rather than a need because the stage never finished. 86 is taken as the measurement because it is larger than any completion.",
+   "turns_converted": true,
+   "killed_at_turns": null,
+   "wall_measured_min": 55,
+   "wall_source": "the Hiroshima script, 55 minutes, reported by the owner against the 2026-11-27 cap decision — not on disk in this tree",
+   "killed_at_wall_min": 60
+  },
+  "scene_plan": {
+   "turns_measured": 55,
+   "turns_source": "completed at 55 (2026-12-16), exactly at the 55 cap it was given, so 55 is a floor rather than a comfortable maximum. Also completed at 38 and 32. KILLED at 41 against a cap of 40 and at 56 against a cap of 55.",
+   "killed_at_turns": 56,
+   "wall_measured_min": 21.8,
+   "wall_source": "2026-12-16 usage.jsonl, 21m46s, completed",
+   "killed_at_wall_min": null
+  },
+  "assets": {
+   "turns_measured": null,
+   "turns_source": "NO USABLE TURN FIGURE EXISTS. Three runs left 0-byte result records (2026-11-11, -13, -20); the two 2026-12-16 records say num_turns 1 and 7 because the stage resumed after a usage limit and the record describes only the last invocation; its transcripts show 61 and 73 assistant turns. It has never hit a TURN cap — it hits the wall cap — so a turn cap derived from it would be a number about nothing. Carried forward with margin and flagged.",
+   "unmeasured": true,
+   "killed_at_turns": null,
+   "wall_measured_min": 21.5,
+   "wall_source": "2026-12-16 usage.jsonl, 21m31s, the longest COMPLETED assets stage",
+   "killed_at_wall_min": 60
+  },
+  "edit": {
+   "turns_measured": 132,
+   "turns_source": "completed at 132 against a cap of 162 (2026-11-24 table) — the only finished edit stage on record. KILLED at 61 against 60, and three times at 82 against 81 (the last on 2026-12-16, with a decision artifact that validated).",
+   "killed_at_turns": 82,
+   "wall_measured_min": 24.4,
+   "wall_source": "2026-12-16 usage.jsonl, 24m22s. The 132-turn completed run's wall was not recorded, so this is the longest wall ON RECORD rather than the longest there has been.",
+   "wall_incomplete_evidence": true,
+   "killed_at_wall_min": null
+  },
+  "notes": {
+   "turns_measured": null,
+   "turns_source": "never invoked in any run. 15 carried forward; it edits one file.",
+   "unmeasured": true,
+   "killed_at_turns": null,
+   "wall_measured_min": null,
+   "wall_source": "no wall cap — the stage has none",
+   "killed_at_wall_min": null
+  }
+ }
+}

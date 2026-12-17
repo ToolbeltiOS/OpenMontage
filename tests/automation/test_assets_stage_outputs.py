@@ -258,8 +258,19 @@ class TestTheWallCapLetsAStageReport:
         watchdog = RUN_WEEKLY[RUN_WEEKLY.index("THE WALL CAP."):]
         watchdog = watchdog[:watchdog.index('wait "$cpid"')]
         assert "kill -TERM" in watchdog and "kill -KILL" in watchdog
-        assert "seq 1 30" in watchdog, "thirty seconds to write a result"
-        assert 'kill -0 "$cpid" 2>/dev/null || break' in watchdog
+        # Named rather than inlined on 2026-12-17, so the kill control in
+        # test_result_record_survives_a_kill.py can kill a stage for real in
+        # seconds. The DEFAULT is still thirty.
+        assert 'seq 1 "$WALL_GRACE_SECONDS"' in watchdog
+        assert 'WALL_GRACE_SECONDS="${WALL_GRACE_SECONDS:-30}"' in \
+            (ROOT / "scripts" / "run_weekly.sh").read_text(), \
+            "thirty seconds to write a result"
+        # `same_process`, not `kill -0`: a bare kill -0 only asks whether
+        # SOMETHING holds the pid, which is how two stages were killed by an
+        # orphaned watchdog signalling a recycled one. See
+        # tests/automation/test_the_watchdog_is_not_a_hazard.py.
+        assert 'same_process "$cpid" "$cstart" || break' in watchdog
+        assert 'kill -0 "$cpid"' not in watchdog
         assert "sleep 10\n" not in watchdog, (
             "the blind ten-second sleep is what produced 0-byte records")
 

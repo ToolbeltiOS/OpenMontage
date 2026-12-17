@@ -273,9 +273,14 @@ class TestTheCapDerivationIsInSdkUnits:
         recorded as one — the derivation still says ~24.
         """
         body = (ROOT / "scripts" / "run_weekly.sh").read_text()
-        assert 'TURNS_PROPOSAL="${TURNS_PROPOSAL:-25}"' in body
-        assert 'TURNS_SCRIPT="${TURNS_SCRIPT:-120}"' in body
-        assert 'TURNS_RESEARCH="${TURNS_RESEARCH:-40}"' in body
+        import sys
+        sys.path.insert(0, str(ROOT / "lib"))
+        import stage_caps
+
+        for stage in ("proposal", "script", "research"):
+            want = stage_caps.derive()[stage]["turns"]
+            key = stage.upper()
+            assert f'TURNS_{key}="${{TURNS_{key}:-{want}}}"' in body
         flat = " ".join(body.replace("#:", " ").split())
         assert "MARGIN DECISION, NOT A DERIVATION" in flat
         assert "~24 SDK turns of real work" in flat
