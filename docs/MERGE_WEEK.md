@@ -35,7 +35,43 @@ the same hole survived all three.
 
 ---
 
-## 2. A blocking `plate-dropout` gate with an injected-frame control
+## 2. The fingerprint check is bypassed by the branch above it
+
+Found 2026-12-16 on the bakumatsu assets stage, which hit its wall cap
+having checkpointed `completed` twenty-four minutes earlier.
+
+`claude_stage`'s WALL_CLOCK decision asks `stage_finished_anyway` FIRST, and
+that function asks `resume_state.py --is-done`, which reads the checkpoint's
+status and whether the artifact exists. It does not compare fingerprints. So
+when it answers yes, `reconcile_stage` — the step whose entire purpose is to
+catch a checkpoint that no longer describes the artifact the next stage will
+read — never runs.
+
+Measured on the real case:
+
+    asset_manifest   recorded   44422B  live   44422B  MATCHES
+    asset_bank       recorded   88694B  live  109260B  STALE
+    bed_intake       recorded    2349B  live    2349B  MATCHES
+
+The staleness was in the safe direction — the stage kept building for 24
+minutes after checkpointing and the bank only grew, so the edit stage read a
+more complete file than the checkpoint promised. That is luck, not design. A
+stage that truncated, emptied or corrupted an artifact after checkpointing
+would produce exactly the same `stage_finished_anyway` answer and the run
+would carry on.
+
+This is run #5's second defect — the assets checkpoint written at 21:33 and
+believed while the stage wrote for 33 more minutes — with the fix for it
+present in the tree and unreachable on this path.
+
+Fix: ask the reconciler FIRST, or have `stage_finished_anyway` compare the
+fingerprints before it answers. The control is a stage that checkpoints
+`completed`, then truncates its own artifact, then overruns: the run must
+stop. It currently does not.
+
+---
+
+## 3. A blocking `plate-dropout` gate with an injected-frame control
 
 `lib/verify_plate_dropout.py` exists and `scripts/render_film.py` calls it.
 `scripts/run_weekly.sh` does not, so it is advisory in the one place that
@@ -51,7 +87,7 @@ on every scan decode.
 
 ---
 
-## 3. `resume_state.py` contradicts itself
+## 4. `resume_state.py` contradicts itself
 
 Found 2026-12-16 on the bakumatsu assets re-run. `state()` checks the
 artifact and reported:
@@ -70,7 +106,7 @@ checkpoint believed over the artifact — in a third form.
 
 ---
 
-## 4. Two lists describe the assets stage's output
+## 5. Two lists describe the assets stage's output
 
     lib/checkpoint.STAGE_OUTPUTS["assets"]  -> asset_manifest.json, bed_intake.json
     resume_state.STAGE_ARTIFACT["assets"]   -> asset_bank.json
@@ -83,7 +119,7 @@ ways, fixed 2026-12-16: two readers of one thing disagreeing about its shape.
 
 ---
 
-## 5. Cut the `node_modules` symlink — **the check is in, the link is gone**
+## 6. Cut the `node_modules` symlink — **the check is in, the link is gone**
 
 Kept here as a closed item until somebody confirms it on a fresh clone. The
 start check `run_weekly.sh` refuses on a symlinked or partial
