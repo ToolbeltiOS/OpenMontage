@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -474,3 +474,132 @@ class TestWhatWasPostedIsWhatIsSet:
         assert T.resolve(slug) == "set"
         assert uploaded == [self.REGENERATED]
         assert any("before the posted file was pinned" in m for m in sent), sent
+
+
+class TestTheDeadlineFollowsTheScheduledDate:
+    """A film no longer goes out on the Monday after the Friday that made it.
+
+    It takes the first Monday the ledger has free — see
+    `publish_doc.next_free_monday` and
+    tests/publish/test_schedule_a_free_monday.py. So "the next Sunday 20:00"
+    is no longer a synonym for "the Sunday before this film", and both
+    places that decide a deadline have to ask where the film is actually
+    going: the gate when it posts at DELIVERY, before the upload exists, and
+    `effective_deadline` every time the resolver reads the record back.
+
+    Getting this wrong sets the thumbnail by deadline a WEEK before anyone
+    can see the film — the same shape of error as film #6's six-day wait
+    over a live video, pointing the other way.
+    """
+
+    def test_a_film_on_the_28th_gets_the_sunday_before_the_28th(self):
+        when = T.deadline_for("2026-12-28T14:00:00+00:00",
+                              now=datetime(2026, 12, 18, 23, 0))
+        assert when == datetime(2026, 12, 27, 20, 0)
+
+    def test_the_gate_posts_with_the_deadline_of_the_monday_it_is_going_to(
+            self, tmp_path, monkeypatch):
+        """THE GATE ITSELF, not its parts. At delivery `publish.json` does
+        not exist, so `post()` has to ask the publisher where the film is
+        going — and the record it writes is what every later read starts
+        from.
+
+        Clock-independent: the scheduled Monday is derived from now, and the
+        expected deadline is the Sunday 20:00 before it.
+        """
+        import types
+
+        slug = "film"
+        art = tmp_path / "projects" / slug / "artifacts"
+        renders = tmp_path / "projects" / slug / "renders"
+        art.mkdir(parents=True)
+        renders.mkdir(parents=True)
+        monkeypatch.setattr(T, "ROOT", tmp_path)
+        assert T._publish_at(slug) is None          # no upload yet
+
+        def fake_build(_slug, out, **_variant):
+            Path(out).write_bytes(b"\xff\xd8JPEG\xff\xd9")
+            return {"path": str(out), "from_cut": "c001"}
+        monkeypatch.setitem(sys.modules, "build_thumbnail",
+                            types.SimpleNamespace(build=fake_build))
+        monkeypatch.setitem(sys.modules, "telegram", types.SimpleNamespace(
+            updates=lambda **k: [], send_photo=lambda *a, **k: None,
+            send=lambda *a, **k: None, escape=lambda t: t))
+
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import publish_doc as P
+        # Two weeks out: not the next Monday, so "the next Sunday" cannot
+        # pass by accident.
+        going_to = P.next_monday() + timedelta(days=14)
+        monkeypatch.setattr(P, "next_free_monday", lambda *a, **k: going_to)
+
+        record = T.post(slug)
+
+        local = going_to.astimezone().replace(tzinfo=None)
+        expected = (local - timedelta(days=(local.weekday()
+                                            - T.DEADLINE_WEEKDAY) % 7)
+                    ).replace(hour=T.DEADLINE_HOUR, minute=0, second=0,
+                              microsecond=0)
+        assert datetime.fromisoformat(record["deadline"]) == expected
+        assert expected < local
+        assert (expected.weekday(), expected.hour) == (T.DEADLINE_WEEKDAY,
+                                                       T.DEADLINE_HOUR)
+
+    def test_the_gate_still_posts_when_the_publisher_cannot_answer(
+            self, monkeypatch):
+        """A deadline is not worth taking a film down for: `deadline_for`
+        keeps its own fallback."""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import publish_doc as P
+
+        def boom(*_a, **_k):
+            raise RuntimeError("the ledger is being repaired")
+        monkeypatch.setattr(P, "next_free_monday", boom)
+        assert T._scheduled_publish_at() is None
+        assert T.deadline_for(None, now=datetime(2026, 12, 18, 23, 0)) == \
+            datetime(2026, 12, 20, 20, 0)
+
+    def test_a_record_written_for_the_wrong_week_is_corrected_by_the_upload(
+            self, tmp_path, monkeypatch):
+        """THE CASE THE FIX IS FOR. The gate posted at delivery with the
+        Sunday it could work out then; the upload landed the film a week
+        later. The record is read many times after that, and every read must
+        give the weekend before the film."""
+        monkeypatch.setattr(T, "ROOT", tmp_path)
+        art = tmp_path / "projects" / "film" / "artifacts"
+        art.mkdir(parents=True)
+        (art / "publish.json").write_text(json.dumps({
+            "video_id": "x", "publish_at": "2026-12-28T14:00:00+00:00"}))
+        record = {"state": "waiting", "posted": "2026-12-18T23:10:00",
+                  "deadline": "2026-12-20T20:00:00"}        # a week early
+        assert T.effective_deadline(
+            "film", record, now=datetime(2026, 12, 19, 9, 0)
+        ) == datetime(2026, 12, 27, 20, 0)
+
+    def test_a_record_with_no_upload_keeps_what_it_was_written_with(
+            self, tmp_path, monkeypatch):
+        monkeypatch.setattr(T, "ROOT", tmp_path)
+        (tmp_path / "projects" / "film" / "artifacts").mkdir(parents=True)
+        record = {"state": "waiting", "posted": "2026-12-18T23:10:00",
+                  "deadline": "2026-12-27T20:00:00"}
+        assert T.effective_deadline(
+            "film", record, now=datetime(2026, 12, 19, 9, 0)
+        ) == datetime(2026, 12, 27, 20, 0)
+
+    def test_a_live_film_still_wins_over_the_schedule(self, tmp_path,
+                                                      monkeypatch):
+        """The public-now rule is not softened by this: two hours from the
+        moment the audience could see it, never later than what was
+        promised."""
+        monkeypatch.setattr(T, "ROOT", tmp_path)
+        art = tmp_path / "projects" / "film" / "artifacts"
+        art.mkdir(parents=True)
+        (art / "publish.json").write_text(json.dumps({
+            "video_id": "x", "public_immediately": True,
+            "uploaded": "2026-12-18T20:48:00+00:00",
+            "publish_at": "2026-12-18T20:48:00+00:00"}))
+        record = {"state": "waiting", "posted": "2026-12-18T15:42:00",
+                  "deadline": "2026-12-27T20:00:00"}
+        when = T.effective_deadline("film", record,
+                                    now=datetime(2026, 12, 18, 16, 0))
+        assert when < datetime.fromisoformat(record["deadline"])

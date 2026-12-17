@@ -2314,7 +2314,7 @@ PUBLISH_ARGS=(--project "$SLUG")
 COST=""
 if [[ -s "$LOGDIR/usage.jsonl" ]]; then
   say "what this film cost"
-  COST="$("$PY" - "$LOGDIR/usage.jsonl" <<'"'"'COSTEOF'"'"'
+  COST="$("$PY" - "$LOGDIR/usage.jsonl" <<'COSTEOF'
 import json, sys
 rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 wall = sum(r.get("wall_seconds") or 0 for r in rows)

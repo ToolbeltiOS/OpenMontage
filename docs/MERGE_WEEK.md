@@ -145,7 +145,39 @@ ways, fixed 2026-12-16: two readers of one thing disagreeing about its shape.
 
 ---
 
-## 7. Cut the `node_modules` symlink — **the check is in, the link is gone**
+## 7. The last two stages have never written a checkpoint
+
+Found 2026-12-17, verifying bakumatsu's publish against the live API. Seven
+published films, and not one `checkpoint_compose.json` or
+`checkpoint_publish.json` exists in any of them:
+
+    projects/*/checkpoint_{research,proposal,script,scene_plan,assets,edit}.json   present
+    projects/*/checkpoint_{compose,publish}.json                                   NONE, EVER
+
+It is not a bakumatsu fault and it is not the reconciler's: `compose` and
+`publish` are the two MODEL-FREE stages, run by `run_weekly.sh` as plain
+commands, and no plain command in the chain calls `write_checkpoint.py`. So
+every film ends its life reading "an artifact exists but no completed
+checkpoint" — which is also the state a half-finished stage leaves, and the
+two are indistinguishable to anything that reads them.
+
+There is a second half to it. `lib/checkpoint.STAGE_OUTPUTS["publish"]` names
+`artifacts/publish_log.json`, and `publish_doc.py` writes
+`artifacts/publish.json` — a different file in a different shape. So even a
+runner that tried to checkpoint the publish stage would be refused for a
+missing artifact. The same two-readers-of-one-thing shape as items 4 and 6.
+
+Fix: have `publish_doc.py` write `publish_log.json` (the schema is
+`schemas/artifacts/publish_log.schema.json`, and the live state maps onto it
+without inventing anything — platform, status, url, video_id, visibility,
+timestamp), and have the runner checkpoint `compose` and `publish` the way it
+now builds the props and the mix itself. Bakumatsu's was written BY HAND on
+2026-12-17 from the verified API state, which is the evidence that nothing
+writes it.
+
+---
+
+## 8. Cut the `node_modules` symlink — **the check is in, the link is gone**
 
 Kept here as a closed item until somebody confirms it on a fresh clone. The
 start check `run_weekly.sh` refuses on a symlinked or partial

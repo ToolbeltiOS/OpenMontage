@@ -7,9 +7,11 @@ what they do is right and is what this follows — listing from the project's
 own artifacts, resumable upload, thumbnail, playlist — with
 the project as an argument and three things added that a weekly run needs:
 
-    publishAt       private now, public next Monday 09:00 America/Toronto.
-                    A film that uploads public at 3am has no premiere and no
-                    chance to be pulled.
+    publishAt       private now, public on the FIRST FREE MONDAY 09:00
+                    America/Toronto — the first Monday the ledger has no film
+                    on, so the channel always carries a one-film buffer
+                    instead of racing the next Friday. A film that uploads
+                    public at 3am has no premiere and no chance to be pulled.
     captions        the sidecar SRT, via captions.insert. Run #1 burnt them
                     into the picture; run #2 ships a track.
     the ledger      artifacts/publish.json for this film, and an append to
@@ -78,20 +80,91 @@ WARN_AFTER_MONTHS = 4
 TESTING_MODE_DAYS = 7
 
 
-def next_monday(hour: int = PUBLISH_HOUR, tz_name: str = PUBLISH_TZ) -> datetime:
+#: How far ahead the search for a free Monday will look. A year of them.
+#: Reaching the end means the ledger claims every Monday for a year is
+#: spoken for, which is a ledger to look at rather than a date to pick.
+SEARCH_WEEKS = 52
+
+
+def next_monday(hour: int = PUBLISH_HOUR, tz_name: str = PUBLISH_TZ,
+                now: datetime | None = None) -> datetime:
     """The next Monday at 09:00 local, as UTC.
 
     Next, not this: a run that finishes on Monday morning schedules for the
     following week rather than for four hours' time.
+
+    This is the EARLIEST a film may go out, not where it goes — see
+    `next_free_monday`, which starts here and walks forward past the Mondays
+    the channel has already spoken for.
     """
     from zoneinfo import ZoneInfo
 
     tz = ZoneInfo(tz_name)
-    now = datetime.now(tz)
+    now = now.astimezone(tz) if now else datetime.now(tz)
     days = (7 - now.weekday()) % 7 or 7
     target = (now + timedelta(days=days)).replace(
         hour=hour, minute=0, second=0, microsecond=0)
     return target.astimezone(timezone.utc)
+
+
+def taken_dates(films: list[dict[str, Any]] | None = None) -> set[str]:
+    """Every date the channel has already spoken for, as YYYY-MM-DD.
+
+    One field answers both halves of "scheduled or published": the ledger's
+    `published` is written as the date the film goes PUBLIC, which for a
+    film uploaded private and scheduled is a date in the future. Bakumatsu
+    was written there on 2026-12-17 as `published: 2026-12-21`.
+
+    A missing ledger is an empty set — a fresh machine has spoken for
+    nothing. DAMAGE IS NOT: `shared_state.read_published` raises on a
+    ledger it cannot parse, and that exception is deliberately not caught
+    here, because reading damage as "nothing is taken" would stack this
+    film on top of one already scheduled. See lib/shared_state.py.
+    """
+    if films is None:
+        import shared_state
+
+        films = shared_state.published_films(allow_missing=True)
+    return {str(film["published"])[:10] for film in films
+            if film.get("published")}
+
+
+def next_free_monday(hour: int = PUBLISH_HOUR, tz_name: str = PUBLISH_TZ,
+                     now: datetime | None = None,
+                     films: list[dict[str, Any]] | None = None) -> datetime:
+    """The first Monday 09:00 local with NO FILM ON IT, as UTC.
+
+    THE BUFFER IS THE POINT. Every film used to take the next Monday, which
+    is the first Monday after the Friday that made it — so the channel
+    published what it had just finished, and a run that failed or slipped
+    was a Monday with nothing on it. Taking the first FREE Monday instead
+    means a finished film sits one week out: bakumatsu was delivered on
+    2026-12-17 for the 21st, so the film made on Friday the 18th goes out on
+    the 28th, and the week after that is still covered if a run dies.
+
+    It costs nothing but patience. The alternative — a second film on a
+    Monday that already has one — spends two weeks of work on one day.
+
+    `now` and `films` are for tests and for answering "what would it pick";
+    the run passes neither.
+    """
+    monday = next_monday(hour, tz_name, now)
+    taken = taken_dates(films)
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo(tz_name)
+    for _ in range(SEARCH_WEEKS):
+        local = monday.astimezone(tz)
+        if local.date().isoformat() not in taken:
+            return monday
+        # A week later at the SAME WALL-CLOCK TIME. Adding to the local
+        # datetime and converting back keeps 09:00 across a DST change;
+        # adding to the UTC one would make it 08:00 or 10:00.
+        monday = (local + timedelta(days=7)).astimezone(timezone.utc)
+    raise SystemExit(
+        f"no free Monday in the next {SEARCH_WEEKS} weeks: the ledger says "
+        f"every one of them already has a film on it. That is a ledger to "
+        f"read, not a date to pick.")
 
 
 def token_age_days() -> float | None:
@@ -363,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     video = Path(args.video) if args.video else project / "renders" / "final.mp4"
     thumbnail = Path(args.thumbnail) if args.thumbnail else project / "renders" / "thumbnail.jpg"
     captions = Path(args.captions) if args.captions else artifacts / "captions.en.srt"
-    publish_at = None if args.now else next_monday()
+    publish_at = None if args.now else next_free_monday()
 
     print(f"{args.project}: {listing['title']!r}")
     print(f"  video     {video} ({'present' if video.exists() else 'MISSING'})")
@@ -373,8 +446,12 @@ def main(argv: list[str] | None = None) -> int:
         print("  PUBLIC IMMEDIATELY — not scheduled, and there is no undo "
               "for an audience that has already seen it")
     else:
+        soonest = next_monday()
         print(f"  private now, public {publish_at.isoformat()} "
-              f"({PUBLISH_HOUR:02d}:00 {PUBLISH_TZ})")
+              f"({PUBLISH_HOUR:02d}:00 {PUBLISH_TZ})"
+              + ("" if publish_at == soonest else
+                 f" — the first Monday the ledger has free; "
+                 f"{soonest.date()} is taken"))
     if args.dry_run:
         print("dry run: nothing uploaded")
         return 0

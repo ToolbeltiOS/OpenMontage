@@ -148,7 +148,32 @@ def _publish_record(slug: str) -> dict[str, Any]:
 
 
 def _publish_at(slug: str) -> str | None:
+    """When this film goes public, from the publisher's own record."""
     return _publish_record(slug).get("publish_at")
+
+
+def _scheduled_publish_at() -> str | None:
+    """Where the film WILL go, for a gate posted before the upload runs.
+
+    THE GATE POSTS AT DELIVERY, hours before `publish_doc.py`, so
+    `publish.json` does not exist yet and `deadline_for(None)` used to fall
+    back to "the next Sunday 20:00". That was the right answer only while
+    every film went out on the next Monday. Since a film now takes the first
+    Monday the LEDGER has free — one week of buffer, see
+    `publish_doc.next_free_monday` — the next Sunday can be a full week
+    before the Monday it is supposed to be the weekend for, and a thumbnail
+    would be set by deadline seven days before anyone could see it.
+
+    So the gate asks the publisher the same question the publisher will ask.
+    A failure here is not fatal: `deadline_for` still has its own fallback.
+    """
+    try:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import publish_doc as P
+
+        return P.next_free_monday().isoformat()
+    except Exception:                       # noqa: BLE001
+        return None
 
 
 def is_public(slug: str, now: datetime | None = None) -> bool:
@@ -188,6 +213,18 @@ def effective_deadline(slug: str, record: dict[str, Any],
     now = now or datetime.now()
     stored = datetime.fromisoformat(record["deadline"])
     if not is_public(slug, now):
+        # THE DEADLINE FOLLOWS THE SCHEDULED DATE. The record was written at
+        # delivery from the publisher's best guess; the upload is what
+        # settles it, and under the free-Monday rule the two can be a week
+        # apart. Recomputed from the publisher's own `publish_at`, so the
+        # weekend of asking is the weekend before the film, whichever Monday
+        # that turns out to be.
+        when = _publish_at(slug)
+        if when:
+            try:
+                return deadline_for(when, now=now)
+            except ValueError:
+                return stored
         return stored
     # Two hours from the moment the audience could first see it. Never
     # later than the deadline already promised in the record.
@@ -234,7 +271,8 @@ def post(slug: str, attempt: int = 0, notes: str | None = None
     except Exception:                       # noqa: BLE001
         pass
 
-    deadline = deadline_for(_publish_at(slug), public_now=is_public(slug))
+    deadline = deadline_for(_publish_at(slug) or _scheduled_publish_at(),
+                            public_now=is_public(slug))
     caption = (
         f"<b>Thumbnail — {slug}</b>\n"
         f"From {made['from_cut']}, the film's own hero still. "
@@ -358,7 +396,9 @@ def resolve(slug: str, now: datetime | None = None) -> str:
             record) else "failed"
         record["by_deadline"] = True
     else:
-        return f"waiting until {record['deadline']}"
+        # The EFFECTIVE deadline, which is the one this function just acted
+        # on. Printing the stored one made the log disagree with the rule.
+        return f"waiting until {deadline.isoformat(timespec='seconds')}"
 
     path.write_text(json.dumps(record, indent=1) + "\n")
     return record["state"]
