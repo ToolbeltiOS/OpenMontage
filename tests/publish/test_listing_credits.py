@@ -392,5 +392,10 @@ class TestWhatCannotBeVerifiedIsSaidOutLoud:
         from pathlib import Path
 
         src = Path("scripts/publish_doc.py").read_text()
-        i = src.index('if listing.get("containsSyntheticMedia")')
+        # The GUARD in main(), with its colon. `publish_log()` tests the same
+        # field as an expression a few hundred lines earlier, and a bare
+        # `.index` of the condition found that one instead — a test that
+        # points at the wrong occurrence proves nothing about either.
+        i = src.index('if listing.get("containsSyntheticMedia"):')
         assert "manual.append" in src[i:i + 400]
+        assert "cannot be verified from here" in src[i:i + 400]

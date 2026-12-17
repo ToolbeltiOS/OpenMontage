@@ -388,6 +388,68 @@ def caption_verdict(captions: Path, video: Path) -> tuple[bool, str]:
     return True, "CAPTIONS: PASS"
 
 
+def publish_log(project: str, video_id: str, url: str, listing: dict,
+                publish_at: datetime | None, uploaded: datetime,
+                playlist_id: str | None, done: list[str],
+                manual: list[str]) -> dict[str, Any]:
+    """The `publish_log` artifact — the stage's declared output.
+
+    WHY THERE ARE TWO FILES. `publish.json` is this script's own account of
+    what it did, in whatever shape was useful at the time, and five films
+    were published reading it. `publish_log.json` is what
+    `lib/checkpoint.STAGE_OUTPUTS["publish"]` has always NAMED as this
+    stage's artifact, with a schema
+    (`schemas/artifacts/publish_log.schema.json`) and a validator. Nothing
+    wrote it, so the publish stage could never be checkpointed at all:
+    `write_checkpoint.py` refuses a stage whose canonical artifact is
+    missing, and `compose` was in the same state, so the refusal came back
+    as a stage-order violation one stage earlier. Seven published films,
+    no checkpoint for either.
+
+    `status` is the PUBLISH ACTION, not the audience. A film uploaded
+    private and scheduled is `published` with `visibility: private`: the
+    action completed, the file is on the channel, and the privacy field is
+    the one that says nobody can see it yet. Reading those two as one field
+    is how a scheduled film comes to look like a draft.
+    """
+    entry: dict[str, Any] = {
+        "platform": "youtube",
+        "status": "published",
+        "url": url,
+        "video_id": video_id,
+        "visibility": "public" if publish_at is None else "private",
+        "timestamp": uploaded.isoformat(),
+        "metadata_used": {
+            "title": listing.get("title", ""),
+            "description": listing.get("description", ""),
+            "hashtags": list(listing.get("tags") or []),
+            "chapters": list(listing.get("chapters") or []),
+        },
+    }
+    return {
+        "version": "1.0",
+        "entries": [entry],
+        "metadata": {
+            "project": project,
+            "scheduled_utc": None if publish_at is None
+                             else publish_at.isoformat(),
+            "scheduled_local": None if publish_at is None else
+                f"{PUBLISH_HOUR:02d}:00 {PUBLISH_TZ}",
+            "schedule_rule": (
+                "the first Monday the ledger has no film on, scheduled or "
+                "published — next_free_monday(), so the channel carries one "
+                "finished film of buffer"),
+            "playlist": {"title": PLAYLIST, "id": playlist_id},
+            "done": list(done),
+            "manual": list(manual),
+            "the_api_cannot_answer": [
+                "containsSyntheticMedia — declared in the listing, never "
+                "returned by videos.list. The Studio toggle is the "
+                "authority." ] if listing.get("containsSyntheticMedia") else [],
+        },
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
@@ -559,6 +621,43 @@ def main(argv: list[str] | None = None) -> int:
             "containsSyntheticMedia, so it cannot be verified from here")
 
     now = datetime.now(timezone.utc)
+
+    # ── THE STAGE'S DECLARED ARTIFACT, which nothing wrote for seven films ─
+    #
+    # `lib/checkpoint.STAGE_OUTPUTS["publish"]` has always named
+    # `publish_log.json`, with a schema and a validator, and this script
+    # wrote `publish.json` instead — so the publish stage could not be
+    # checkpointed at all. Written FIRST, so that both files carry the same
+    # final `done` and `manual` lists rather than publish.json carrying a
+    # shorter copy.
+    #
+    # Validated before it lands: a checkpoint written on an artifact the
+    # next reader cannot parse is worse than no checkpoint. A failure here
+    # must NOT fail the publish — the film is already on the channel by
+    # now, and the honest response to a bookkeeping fault is to say so on
+    # the manual list.
+    log = publish_log(args.project, video_id, url, listing, publish_at, now,
+                      playlist_id, done, manual)
+    try:
+        sys.path.insert(0, str(ROOT))
+        from schemas.artifacts import validate_artifact
+
+        validate_artifact("publish_log", log)
+        (artifacts / "publish_log.json").write_text(
+            json.dumps(log, indent=1) + "\n")
+        done.append("publish_log.json written — the publish stage's artifact, "
+                    "so the stage can be checkpointed")
+    except Exception as error:                              # noqa: BLE001
+        manual.append(f"publish_log.json NOT written ({type(error).__name__}: "
+                      f"{error}) — the film is published and the publish "
+                      f"stage cannot be checkpointed without it.")
+    # The lists are final now, so the log's copy of them is too.
+    log["metadata"]["done"] = list(done)
+    log["metadata"]["manual"] = list(manual)
+    if (artifacts / "publish_log.json").exists():
+        (artifacts / "publish_log.json").write_text(
+            json.dumps(log, indent=1) + "\n")
+
     record = {
         "project": args.project, "video_id": video_id, "url": url,
         "title": listing["title"], "uploaded": now.isoformat(),

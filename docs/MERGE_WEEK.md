@@ -145,35 +145,51 @@ ways, fixed 2026-12-16: two readers of one thing disagreeing about its shape.
 
 ---
 
-## 7. The last two stages have never written a checkpoint
+## 7. The last two stages have never written a checkpoint — **LANDED**
+
+Kept here as a closed item until a whole run has gone through it.
 
 Found 2026-12-17, verifying bakumatsu's publish against the live API. Seven
 published films, and not one `checkpoint_compose.json` or
-`checkpoint_publish.json` exists in any of them:
+`checkpoint_publish.json` in any of them:
 
     projects/*/checkpoint_{research,proposal,script,scene_plan,assets,edit}.json   present
     projects/*/checkpoint_{compose,publish}.json                                   NONE, EVER
 
-It is not a bakumatsu fault and it is not the reconciler's: `compose` and
-`publish` are the two MODEL-FREE stages, run by `run_weekly.sh` as plain
-commands, and no plain command in the chain calls `write_checkpoint.py`. So
-every film ends its life reading "an artifact exists but no completed
-checkpoint" — which is also the state a half-finished stage leaves, and the
-two are indistinguishable to anything that reads them.
+No film was at fault. `compose` and `publish` are the two MODEL-FREE stages,
+run by `run_weekly.sh` as plain commands, and no plain command in the chain
+called `write_checkpoint.py`. So every film ended its life reading "an
+artifact exists but no completed checkpoint" — which is also what a
+half-finished stage leaves, so the two were indistinguishable to anything
+reading them.
 
-There is a second half to it. `lib/checkpoint.STAGE_OUTPUTS["publish"]` names
-`artifacts/publish_log.json`, and `publish_doc.py` writes
-`artifacts/publish.json` — a different file in a different shape. So even a
-runner that tried to checkpoint the publish stage would be refused for a
-missing artifact. The same two-readers-of-one-thing shape as items 4 and 6.
+There was a second half. `lib/checkpoint.STAGE_OUTPUTS["publish"]` has always
+named `artifacts/publish_log.json`, with a schema and a validator, and
+`publish_doc.py` wrote `artifacts/publish.json` — a different file in a
+different shape. So even a runner that tried would be refused for a missing
+artifact; and because `write_checkpoint.py` enforces stage order, the refusal
+came back as `PREREQUISITE VIOLATION ... ['compose']` one stage earlier.
+Bakumatsu's two checkpoints had to be written by hand, and only after both
+missing artifacts were built by hand first. Same two-readers-of-one-thing
+shape as items 4 and 6.
 
-Fix: have `publish_doc.py` write `publish_log.json` (the schema is
-`schemas/artifacts/publish_log.schema.json`, and the live state maps onto it
-without inventing anything — platform, status, url, video_id, visibility,
-timestamp), and have the runner checkpoint `compose` and `publish` the way it
-now builds the props and the mix itself. Bakumatsu's was written BY HAND on
-2026-12-17 from the verified API state, which is the evidence that nothing
-writes it.
+What landed:
+
+| what | where |
+|---|---|
+| the publish stage's own artifact, validated before it lands | `publish_doc.publish_log()` → `artifacts/publish_log.json` |
+| the compose stage's artifact, measured from the delivered film | `scripts/write_render_report.py` |
+| both checkpoints, written by the runner, loud but never fatal | `run_weekly.checkpoint_stage()` |
+
+`status` and `visibility` are kept apart in the publish artifact: a film
+uploaded private and scheduled is `published` with `visibility: private` —
+the action completed, and nobody can see it yet. Collapsed into one field, a
+scheduled film reads as a draft.
+
+Neither checkpoint can fail a week. By the time either runs the film is
+rendered or already on the channel, and failing over bookkeeping is the worse
+error — so a refusal is printed in full and the run continues. Silence is what
+let seven films go by; that is the part that is fixed.
 
 ---
 

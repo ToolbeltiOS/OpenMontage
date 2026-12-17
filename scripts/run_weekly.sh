@@ -935,6 +935,32 @@ what decides whether what it did leave is enough"
   return 0
 }
 
+# ── a stage that finished must leave a checkpoint, agent or no agent ─────
+#
+# Found 2026-12-17 verifying bakumatsu's publish: SEVEN published films and
+# not one `checkpoint_compose.json` or `checkpoint_publish.json` between
+# them. Not a fault of any film — `compose` and `publish` are the two
+# MODEL-FREE stages, run from here as plain commands, and no plain command
+# in this chain called write_checkpoint.py. So every film ended its life
+# reading "an artifact exists but no completed checkpoint", which is also
+# what a half-finished stage leaves: the two were indistinguishable.
+#
+# NOT FATAL. By the time either of these runs the film is rendered or
+# already on the channel, and failing the week over bookkeeping would be the
+# worse error. It is said loudly instead, which is the thing that was
+# missing — nothing ever said the checkpoints were absent.
+checkpoint_stage() {
+  local stage="$1"; shift
+  local args=(--project "$SLUG" --stage "$stage" --human-approved) a
+  for a in "$@"; do args+=(--artifact "$a"); done
+  if "$PY" "$REPO/scripts/write_checkpoint.py" "${args[@]}" \
+       > "$LOGDIR/checkpoint_$stage.log" 2>&1; then
+    say "$stage: checkpoint written"
+  else
+    say "$stage: NO CHECKPOINT — $(tail -2 "$LOGDIR/checkpoint_$stage.log")"
+  fi
+}
+
 reconcile_stage() {
   local stage="$1" out
   # Deterministic outputs first, THEN the judgement. See
@@ -2212,16 +2238,28 @@ $MISSING
 
 A render needs the props and the mix. Re-run the edit stage."
   fi
-  # No `stage_done compose` test: compose has no agent now, so nothing
-  # writes its checkpoint. await_render.py answers the question itself —
-  # it returns 0 immediately when render_status.json says delivered and the
-  # file is there — and it costs nothing to ask.
+  # No `stage_done compose` test BEFORE the render: await_render.py answers
+  # the question itself — it returns 0 immediately when render_status.json
+  # says delivered and the file is there — and it costs nothing to ask.
+  # The checkpoint is written AFTER it delivers (see below); compose still
+  # has no agent, but "no agent" never meant "no record".
   say "rendering (no model open; the waiter makes no API calls)"
   "$PY" "$REPO/scripts/await_render.py" --project "$SLUG" \
     --timeout-hours "$RENDER_TIMEOUT_HOURS"
   RENDER_RC=$?
   case "$RENDER_RC" in
-    0) say "the film is delivered and the gates passed" ;;
+    0) say "the film is delivered and the gates passed"
+       # The compose stage's artifact, from the delivered file itself. It
+       # is also the PREREQUISITE for the publish checkpoint:
+       # write_checkpoint.py enforces stage order, so without this one the
+       # publish stage cannot be checkpointed either.
+       if "$PY" "$REPO/scripts/write_render_report.py" --project "$SLUG" \
+            > "$LOGDIR/render_report.log" 2>&1; then
+         say "$(tail -1 "$LOGDIR/render_report.log")"
+       else
+         say "render_report: NOT WRITTEN — $(tail -3 "$LOGDIR/render_report.log")"
+       fi
+       checkpoint_stage compose render_report ;;
     2) fail "render" "still rendering after ${RENDER_TIMEOUT_HOURS}h. The
 render is STILL GOING and was deliberately not killed — a render killed near
 the end leaves no file and no error. Watch
@@ -2308,6 +2346,10 @@ PUBLISH_ARGS=(--project "$SLUG")
 "$PY" "$REPO/scripts/publish_doc.py" "${PUBLISH_ARGS[@]}" \
   > "$LOGDIR/publish.log" 2>&1 \
   || fail "publish" "$(tail -10 "$LOGDIR/publish.log")"
+
+# The film is up; the stage that put it there says so. publish_doc writes
+# `publish_log.json` — its declared artifact — immediately before this.
+[[ "$DRY_RUN" == "1" ]] || checkpoint_stage publish publish_log
 
 # ── what the film cost ───────────────────────────────────────
 # Against the plan, on Saturday morning, rather than at the next usage limit.
