@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documentary topic shortlist</title>
+<meta name="claude:search" content="A ranked shortlist of 20 hidden-history and mystery topics for 20-minute YouTube documentaries, scored on hidden angle, source depth, low YouTube coverage and free imagery. Click a column to sort and a row to see sources, existing videos and imagery notes. Below, research packs with hook, disputed claims, sourced facts and a five-act outline for the top three: the Shapira Scrolls, Kaspar Hauser and the Hammarskjöld crash. Reads like a dark case-file dossier.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14121a;--pn:#1f1c27;--ln:#34303f;--ink:#ece7df;--mut:#a9a2b4;--ac:#ff5a36;--c1:#ff5a36;--c2:#8fb0d6;--c3:#e6cf8f;--c4:#b99ae0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Caslon Display",Georgia,serif;font-weight:400;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:21px}
+a{color:var(--c2)}a:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{max-width:70ch;color:var(--mut);font-size:17px;margin:0 0 18px}
+.picks{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}
+.picks a{display:flex;gap:10px;align-items:baseline;padding:10px 14px;border:1px solid var(--ln);border-radius:6px;text-decoration:none;color:var(--ink);background:var(--pn);min-height:44px}
+.picks b{color:var(--ac);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:0 0 10px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--k)}
+.sorts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;align-items:center;font-size:14px;color:var(--mut)}
+.sorts button{font:inherit;font-size:14px;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:20px;padding:0 14px;min-height:40px;cursor:pointer}
+.sorts button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#14121a;font-weight:600}
+#board{list-style:none;margin:0;padding:0;border-top:1px solid var(--ln)}
+#board>li{border-bottom:1px solid var(--ln)}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:2.2em minmax(0,1.3fr) minmax(0,1.6fr) 3.2em;gap:12px;align-items:center;width:100%;padding:12px 4px;cursor:pointer;min-height:52px}
+.row:hover{background:#1c1924}.row:focus-visible{outline:2px solid var(--ac)}
+.rk{font-family:"Libre Caslon Display",Georgia,serif;font-size:22px;color:var(--mut);text-align:right}
+.top .rk{color:var(--ac)}
+.nm{font-weight:600}.nm small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.bar{display:flex;height:16px;border-radius:3px;overflow:hidden;background:#100e14}
+.bar i{display:block;height:100%;background:var(--k);border-right:1px solid var(--bg)}
+.tot{font-family:"Libre Caslon Display",Georgia,serif;font-size:24px;text-align:right}
+.tot small{font-size:13px;color:var(--mut);font-family:Inter,sans-serif}
+.det{display:none;padding:4px 4px 20px calc(2.2em + 16px);font-size:15px}
+li.open .det{display:block}
+.det p{margin:0 0 10px;max-width:75ch}
+.det .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 26px}
+.det h4{margin:6px 0 4px;font-size:13px;color:var(--mut);font-weight:600}
+.det ul{margin:0;padding-left:18px}.det li{margin:2px 0}
+.sc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mut);margin:0 0 10px}
+.note{font-size:14px;color:var(--mut);max-width:80ch;margin:14px 0 0}
+.packs{background:#1a1720}
+.pack{border-top:1px solid var(--ln);padding-top:clamp(24px,3vw,40px);margin-top:clamp(24px,3vw,40px)}
+.pack:first-of-type{border:0;margin-top:0;padding-top:0}
+.ph{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;color:var(--mut);font-size:14px;margin:0 0 10px}
+.ph b{color:var(--ac);font-size:16px}
+.hook{font-family:"Libre Caslon Display",Georgia,serif;font-size:clamp(20px,2.4vw,26px);line-height:1.3;max-width:62ch;margin:0 0 22px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px 34px;margin-bottom:20px}
+.two>div{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:16px 18px}
+.two h3{font-size:19px}
+.two p{margin:0}
+.facts{margin:0 0 22px;padding-left:20px;max-width:85ch}.facts li{margin:0 0 7px}
+sup a{text-decoration:none;font-size:12px;padding:0 2px}
+.acts{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.acts li{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:14px;position:relative}
+.acts b{display:block;color:var(--ac);font-size:14px;margin-bottom:4px}
+.acts strong{display:block;font-family:"Libre Caslon Display",Georgia,serif;font-weight:400;font-size:18px;line-height:1.2;margin-bottom:6px}
+.acts span{font-size:14px;color:var(--mut);line-height:1.45;display:block}
+.refs{font-size:14px;color:var(--mut);padding-left:22px;margin:0}.refs li{margin:2px 0}
+.scroll{display:flex;gap:16px;overflow-x:auto;font-size:14px;padding:4px 0 16px}.scroll a{flex:none}
+@media(max-width:600px){.row{grid-template-columns:1.8em minmax(0,1fr) 2.8em}.bar{grid-column:2/4;grid-row:2}.det{padding-left:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="band"><div class="wrap">
+<h1>The Shapira Scrolls and Kaspar Hauser lead the shortlist</h1>
+<p class="lede">Twenty hidden-history topics for the Monday documentaries, each vetted for what's disputed, how deep the sources run, how crowded YouTube already is, and how much free imagery exists. Each criterion is scored 1 to 5, for a total out of 20. Ties are broken by hidden angle, then by low coverage.</p>
+<div class="picks">
+<a href="#shapira"><b>1</b> The Shapira Scrolls <span>17</span></a>
+<a href="#hauser"><b>2</b> Kaspar Hauser <span>17</span></a>
+<a href="#hammarskjold"><b>3</b> The Hammarskjöld crash <span>16</span></a>
+</div>
+<div class="legend"><span style="--k:var(--c1)">Hidden angle</span><span style="--k:var(--c2)">Source depth</span><span style="--k:var(--c3)">Low YouTube coverage</span><span style="--k:var(--c4)">Free imagery</span></div>
+<div class="sorts" role="group" aria-label="Sort by">Sort by
+<button id="s-tot" data-k="tot" aria-pressed="true">Total</button>
+<button id="s-0" data-k="0" aria-pressed="false">Hidden angle</button>
+<button id="s-1" data-k="1" aria-pressed="false">Source depth</button>
+<button id="s-2" data-k="2" aria-pressed="false">Low coverage</button>
+<button id="s-3" data-k="3" aria-pressed="false">Imagery</button>
+<button id="s-name" data-k="name" aria-pressed="false">Name</button>
+</div>
+<ol id="board"></ol>
+<p class="note">Tap a row for its sources, the biggest existing videos and the imagery notes. YouTube blocked automated page loads, so view counts weren't readable (one exception is noted); coverage levels come from how many videos and which channels turned up in searches. Wikimedia Commons pages also wouldn't load here, so check each image's licence before you use it.</p>
+</div></header>
+
+<section class="band packs"><div class="wrap">
+<h2>Research packs for the top three</h2>
+<nav class="scroll" aria-label="Packs"><a href="#shapira">The Shapira Scrolls</a><a href="#hauser">Kaspar Hauser</a><a href="#hammarskjold">The Hammarskjöld crash</a></nav>
+
+<article class="pack" id="shapira">
+<div class="ph"><b>1 · 17/20</b><span>Archaeology and religion</span><span>Lowest coverage of the top three on mystery channels</span></div>
+<h2>The Shapira Scrolls: the oldest Bible, or the best forgery?</h2>
+<p class="hook">In 1883 a Jerusalem antiques dealer brought the British Museum strips of leather he said held the oldest Bible text on earth, and asked a million pounds. Within weeks experts called them fakes. Within months he was dead. Then the strips vanished, and in 2021 a scholar argued they may have been real all along.</p>
+<div class="two">
+<div><h3>The mainstream account</h3><p>Shapira, who had already sold fake Moabite clay pieces, passed off forged strips. Neubauer, Ginsburg and Clermont-Ganneau exposed them in 1883, and scholars such as Rollston, Hendel, Richelle and Klawans still hold that view.<sup><a href="#s1">1</a></sup><sup><a href="#s2">2</a></sup><sup><a href="#s5">5</a></sup></p></div>
+<div><h3>What's disputed</h3><p>Idan Dershowitz argues the text is older than Deuteronomy, not copied from it, and that new Shapira papers he found in Berlin undercut the forgery story. Nobody can settle it by testing, because the strips have been lost since 1889.<sup><a href="#s3">3</a></sup><sup><a href="#s4">4</a></sup><sup><a href="#s5">5</a></sup></p></div>
+</div>
+<h3>Key facts</h3>
+<ol class="facts">
+<li>From 1878 Shapira said the strips came from caves near Wadi Mujib by the Dead Sea. German scholars Schlottmann and Delitzsch called them a fabrication by 1880.<sup><a href="#s5">5</a></sup></li>
+<li>In 1883 he offered the British Museum 15 leather fragments and asked £1 million. After the Moabite Stone was found, he had sold hundreds of clay pieces later shown to be fake.<sup><a href="#s1">1</a></sup></li>
+<li>On 4 August 1883 a scientist reported that much of the leather looked ancient, but one margin looked brand new.<sup><a href="#s5">5</a></sup></li>
+<li>Adolf Neubauer called them forgeries on 13 August 1883. Christian Ginsburg published his forgery verdict on 27 August, and the museum had already stopped displaying them.<sup><a href="#s5">5</a></sup></li>
+<li>Shapira shot himself in a Rotterdam hotel on 9 March 1884.<sup><a href="#s5">5</a></sup></li>
+<li>Bookseller Bernard Quaritch bought the strips at Sotheby's in 1885 for £10 5s. Their last known public showing was a lecture in Burton-on-Trent on 8 March 1889; where they went is unknown.<sup><a href="#s5">5</a></sup></li>
+<li>In 1956, after the Dead Sea Scrolls surfaced, scholar Moshe Goshen-Gottstein compared the Shapira forgery with the Qumran scrolls.<sup><a href="#s5">5</a></sup></li>
+<li>In March 2021 Dershowitz published his case in the journal ZAW and the book The Valediction of Moses, calling the text proto-Deuteronomic and possibly the oldest biblical text ever found.<sup><a href="#s3">3</a></sup><sup><a href="#s4">4</a></sup></li>
+<li>By December 2021 scholars were openly split: Dershowitz and James Tabor for authenticity, Ronald Hendel and Matthieu Richelle for forgery.<sup><a href="#s2">2</a></sup></li>
+<li>In March 2024 Dershowitz said he'd found a Genesis fragment in the same style that would be carbon-dated. As of September 2025 no result had been released.<sup><a href="#s5">5</a></sup></li>
+</ol>
+<h3>Rough five-act outline</h3>
+<ol class="acts">
+<li><b>Act 1</b><strong>The million-pound Bible</strong><span>London, summer 1883. The dealer, the strips, the offer and the crowds.</span></li>
+<li><b>Act 2</b><strong>The verdict</strong><span>Neubauer, Ginsburg and Clermont-Ganneau. The dealer's earlier fake Moabite pieces. The new-looking margin.</span></li>
+<li><b>Act 3</b><strong>The fall and the vanishing</strong><span>Rotterdam, 1884. Sold for £10. Last seen in Burton-on-Trent in 1889.</span></li>
+<li><b>Act 4</b><strong>The caves give up their secret</strong><span>The Dead Sea Scrolls change the question. Investigation layer: how old leather and ink were aged, and what a forger could have known in 1883.</span></li>
+<li><b>Act 5</b><strong>The case reopened</strong><span>Dershowitz's Berlin papers, his critics, and the untested Genesis fragment. Somewhere there may be the oldest Bible, or the best forgery ever made.</span></li>
+</ol>
+<p class="note">Imagery: 1883 photos and lithographs made for Ginsburg, plus The Graphic and Illustrated London News engravings, all listed on the Wikipedia page.<sup><a href="#s5">5</a></sup> Add public-domain Jerusalem and Dead Sea photos.</p>
+<h3>Sources</h3>
+<ol class="refs">
+<li id="s1"><a href="https://www.biblicalarchaeology.org/daily/the-shapira-fragments/">Jonathan Klawans, The Shapira Fragments, Biblical Archaeology Society, 5 Mar 2024</a></li>
+<li id="s2"><a href="https://www.biblicalarchaeology.org/daily/the-shapira-scrolls-authentic-or-forged/">The Shapira Scrolls: Authentic or Forged?, Biblical Archaeology Society, 8 Dec 2021</a></li>
+<li id="s3"><a href="https://blog.degruyter.com/idan-dershowitz-on-how-he-discovered-the-shapira-deuteronomy-fragments-might-be-real/">Interview with Idan Dershowitz, De Gruyter Conversations, 19 Mar 2021</a></li>
+<li id="s4"><a href="https://www.historynewsnetwork.org/article/is-a-long-dismissed-forgery-actually-the-oldest-kn">Is a long-dismissed forgery actually the oldest known Bible manuscript?, History News Network (New York Times excerpt), 10 Mar 2021</a></li>
+<li id="s5"><a href="https://en.wikipedia.org/wiki/Shapira_Scroll">Shapira Scroll, Wikipedia (timeline and image list)</a></li>
+</ol>
+</article>
+
+<article class="pack" id="hauser">
+<div class="ph"><b>2 · 17/20</b><span>Mystery and conspiracy</span><span>He died on 17 December 1833, 193 years ago today</span></div>
+<h2>Kaspar Hauser: the stolen prince who wasn't</h2>
+<p class="hook">In 1828 a teenage boy staggered into Nuremberg, barely able to walk, carrying two letters about a past he couldn't explain. Five years later he was stabbed in a palace garden. For almost two centuries people said he was a kidnapped prince. In 2024 DNA said no, and that made the mystery bigger.</p>
+<div class="two">
+<div><h3>The mainstream account</h3><p>A foundling of unknown origin who may have embellished his story. His patron Lord Stanhope listed 20 reasons to doubt him, and some suspected the fatal wound was self-inflicted. The 2024 DNA study rules out the House of Baden.<sup><a href="#h3">3</a></sup><sup><a href="#h1">1</a></sup></p></div>
+<div><h3>What's disputed</h3><p>For 30 years tests contradicted each other: blood said not a prince, hair said a close match. Who he really was, who wrote his letters, and whether either attack was real are all still open.<sup><a href="#h2">2</a></sup><sup><a href="#h4">4</a></sup><sup><a href="#h5">5</a></sup></p></div>
+</div>
+<h3>Key facts</h3>
+<ol class="facts">
+<li>He appeared in Nuremberg on 26 May 1828.<sup><a href="#h5">5</a></sup> A note said he was born on 30 April 1812 and that his father was a cavalryman; both letters he carried appear to be fakes.<sup><a href="#h4">4</a></sup></li>
+<li>He said he had been kept in a dark cell so cramped he could neither stand nor lie down, fed only bread and water.<sup><a href="#h3">3</a></sup></li>
+<li>On 17 October 1829 he was found bleeding in the cellar of his tutor Daumer's house, saying a hooded man had attacked him.<sup><a href="#h5">5</a></sup></li>
+<li>Lord Stanhope took up his cause from 1831, and in 1832 he was sent to live in Ansbach. His protector, the jurist Feuerbach, died in May 1833 amid rumours of poison.<sup><a href="#h4">4</a></sup></li>
+<li>On 14 December 1833 he said a stranger lured him to Ansbach's court garden and stabbed him. A bag left behind held a note in mirror writing. He died on 17 December.<sup><a href="#h5">5</a></sup></li>
+<li>The prince theory: a Baden heir born on 29 September 1812 to Grand Duke Charles and Stéphanie de Beauharnais died weeks later, and rumour said the real heir had been swapped for a sickly baby.<sup><a href="#h5">5</a></sup><sup><a href="#h1">1</a></sup></li>
+<li>In 1996 a test on blood from his underwear found no match with Baden. An early-2000s hair test in Münster found a close match.<sup><a href="#h2">2</a></sup></li>
+<li>The 2024 iScience study found hair and blood both carry type W, not Baden's type H, and a lab in Potsdam confirmed it blind.<sup><a href="#h2">2</a></sup> "Sadly our data still can't tell us who he was," said Professor Turi King.<sup><a href="#h1">1</a></sup></li>
+<li>His gravestone calls him the riddle of his time: birth unknown, death mysterious.<sup><a href="#h5">5</a></sup></li>
+</ol>
+<h3>Rough five-act outline</h3>
+<ol class="acts">
+<li><b>Act 1</b><strong>The boy in the square</strong><span>Nuremberg, 1828. The letters, the broken speech, the dungeon story.</span></li>
+<li><b>Act 2</b><strong>The believers</strong><span>Daumer, Feuerbach and the hooded attacker of 1829. Fame across Europe.</span></li>
+<li><b>Act 3</b><strong>The prince theory</strong><span>Baden's succession, Stéphanie's son, and who gained if an heir disappeared.</span></li>
+<li><b>Act 4</b><strong>The garden</strong><span>Ansbach, 1833. The mirror-writing note, Stanhope's doubts. Murder or a stunt that went wrong?</span></li>
+<li><b>Act 5</b><strong>The DNA war</strong><span>Investigation layer: how mitochondrial DNA is read from 200-year-old hair and blood. The 2024 answer, and the question it leaves.</span></li>
+</ol>
+<p class="note">Imagery: the 1830 Kreul portrait and other period portraits and lithographs, his own drawings, and period engravings of Nuremberg and Ansbach are public domain by age.</p>
+<h3>Sources</h3>
+<ol class="refs">
+<li id="h1"><a href="https://bath.ac.uk/announcements/new-dna-analysis-helps-bust-200-year-old-royal-conspiracy-theory">New DNA analysis helps bust 200-year-old royal conspiracy theory, University of Bath, 1 Aug 2024</a></li>
+<li id="h2"><a href="https://www.aol.com/dna-analysis-unravels-mystery-lost-070020578.html">DNA analysis unravels mystery of a lost prince, CNN (via AOL), 2024</a></li>
+<li id="h3"><a href="https://www.historytoday.com/archive/months-past/death-caspar-hauser">The Death of Caspar Hauser, History Today</a></li>
+<li id="h4"><a href="https://encyclopedia.com/people/history/german-history-biographies/kaspar-hauser">Kaspar Hauser, Encyclopedia.com</a></li>
+<li id="h5"><a href="https://en.wikipedia.org/wiki/Kaspar_Hauser">Kaspar Hauser, Wikipedia</a></li>
+</ol>
+</article>
+
+<article class="pack" id="hammarskjold">
+<div class="ph"><b>3 · 16/20</b><span>Conspiracy</span><span>Strongest conspiracy case of the 20, but the weakest on free footage</span></div>
+<h2>The Hammarskjöld crash: the UN still says the answer is in someone's archive</h2>
+<p class="hook">Just after midnight on 18 September 1961, the plane carrying the UN Secretary-General came down in an African forest. Locals saw a second aircraft. The search didn't start for hours. Sixty-five years later, the UN's own investigator says an attack is plausible, and that the proof is almost certainly sitting in government archives.</p>
+<div class="two">
+<div><h3>The mainstream account</h3><p>Two early Rhodesian inquiries found pilot error: the plane was flying too low on approach to Ndola.<sup><a href="#u1">1</a></sup></p></div>
+<div><h3>What's disputed</h3><p>A UN inquiry in 1962 couldn't rule out sabotage or attack. Since 2017 a UN-appointed judge has found an external attack plausible and says the US, UK and South Africa have given almost nothing.<sup><a href="#u1">1</a></sup><sup><a href="#u2">2</a></sup><sup><a href="#u3">3</a></sup></p></div>
+</div>
+<h3>Key facts</h3>
+<ol class="facts">
+<li>The DC-6 Albertina crashed near Ndola, Northern Rhodesia, shortly after midnight on 18 September 1961. Hammarskjöld and 14 others died; the one survivor, UN security officer Harold Julien, died six days later.<sup><a href="#u1">1</a></sup></li>
+<li>He was flying to a secret meeting with Katangan separatist leader Moise Tshombe to negotiate a ceasefire.<sup><a href="#u1">1</a></sup></li>
+<li>Witnesses saw a flash in the sky, and local residents saw a second plane. The search didn't begin for hours.<sup><a href="#u1">1</a></sup></li>
+<li>Days later, Harry Truman told reporters Hammarskjöld was about to get something done "when they killed him."<sup><a href="#u1">1</a></sup></li>
+<li>A US ambassador's cable sent hours after the crash named Belgian mercenary pilot Jan van Risseghem. It was declassified in 2014.<sup><a href="#u1">1</a></sup></li>
+<li>Apartheid-era South African documents released in the late 1990s claimed a plot. British officials called them likely Soviet forgeries.<sup><a href="#u1">1</a></sup> The UN investigator sought South Africa's "Operation Celeste" files and wasn't given access.<sup><a href="#u2">2</a></sup></li>
+<li>In 2017 Judge Othman found it "plausible that an external attack or threat may have been a cause of the crash" and said the burden of proof had shifted to member states.<sup><a href="#u2">2</a></sup></li>
+<li>His 2019 report found that British and US agencies appear to have intercepted Hammarskjöld's own cipher machine traffic, and that two US personnel working for or with the NSA said they heard a transmission of an attack.<sup><a href="#u3">3</a></sup></li>
+<li>The same report found Katanga's air force had attack-ready aircraft, including a Fouga Magister jet, contrary to testimony given to the early inquiries.<sup><a href="#u3">3</a></sup></li>
+<li>In 2019 Sweden blocked a researcher's request for related documents on national security grounds.<sup><a href="#u1">1</a></sup></li>
+<li>In October 2024 Othman called it "almost certain" that crucial undisclosed information sits in member states' archives.<sup><a href="#u4">4</a></sup> At the 65th anniversary in September 2026 the UN was still asking states to release it.<sup><a href="#u5">5</a></sup></li>
+</ol>
+<h3>Rough five-act outline</h3>
+<ol class="acts">
+<li><b>Act 1</b><strong>The last flight</strong><span>Leopoldville to Ndola, night of 17 to 18 September. Why the trip was secret.</span></li>
+<li><b>Act 2</b><strong>The official story</strong><span>Pilot error, and its holes: the delayed search, the second plane, the survivor nobody listened to.</span></li>
+<li><b>Act 3</b><strong>The suspects</strong><span>Katanga's mercenary air force, van Risseghem, the South African papers.</span></li>
+<li><b>Act 4</b><strong>The listeners</strong><span>Investigation layer: the intercepted cipher machine and the NSA witnesses. Map the approach path and timings.</span></li>
+<li><b>Act 5</b><strong>The locked archives</strong><span>Inquiries in 2017, 2019 and 2024, governments that won't answer, and what's still classified.</span></li>
+</ol>
+<p class="note">Imagery is the weak spot: UN crash-site photos and film exist, but they're UN copyright, not public domain. Plan this one around maps, flight-path animation, period Congo maps and on-screen scans of the UN reports.</p>
+<h3>Sources</h3>
+<ol class="refs">
+<li id="u1"><a href="https://www.history.com/news/dag-hammarskjold-death-plane-crash">The mysterious plane crash that killed a UN Secretary-General, HISTORY.com</a></li>
+<li id="u2"><a href="https://news.un.org/en/story/2017/10/569262">UN News, 25 Oct 2017</a></li>
+<li id="u3"><a href="https://digitallibrary.un.org/record/3829968/files/A_73_973-EN.pdf">UN General Assembly report A/73/973, Sep 2019</a></li>
+<li id="u4"><a href="https://www.un.org/en/delegate/63-years-later-mystery-still-surrounds-death-dag-hammarskj%C3%B6ld">63 years later, mystery still surrounds the death of Dag Hammarskjöld, UN Delegate, Oct 2024</a></li>
+<li id="u5"><a href="https://unric.org/en/dag-hammarskjold-65-years-of-un-remembrance/">Dag Hammarskjöld: 65 years of UN remembrance, UNRIC, Sep 2026</a></li>
+</ol>
+</article>
+
+<p class="note">Next best if you want a fourth: the Glozel tablets scored the lowest YouTube coverage of all 20 (barely covered in English), and Pope Joan and the Reichstag fire tie at 16 behind Hammarskjöld.</p>
+</div></section>
+<script>
+const T=[
+{t:"The Shapira Scrolls",c:"Archaeology / religion",a:"Declared fakes in 1883, then lost after 1889. A Potsdam scholar argued in 2021 they may be the oldest biblical text ever found, and the originals can't be tested.",s:[5,5,4,3],src:[["Biblical Archaeology Society, 2024","https://www.biblicalarchaeology.org/daily/the-shapira-fragments/"],["Biblical Archaeology Society, 2021","https://www.biblicalarchaeology.org/daily/the-shapira-scrolls-authentic-or-forged/"],["De Gruyter interview with Idan Dershowitz, 2021","https://blog.degruyter.com/idan-dershowitz-on-how-he-discovered-the-shapira-deuteronomy-fragments-might-be-real/"],["History News Network (NYT excerpt), 2021","https://www.historynewsnetwork.org/article/is-a-long-dismissed-forgery-actually-the-oldest-kn"],["Wikipedia: Shapira Scroll","https://en.wikipedia.org/wiki/Shapira_Scroll"]],yl:"Low to medium",yt:[["Nehemia Gordon, The Lost Scroll of Moses","https://www.youtube.com/watch?v=KIrlLP2vlao"],["Ross K. Nichols, The Shapira Scroll","https://www.youtube.com/watch?v=L6ZGaFgZc0I"]],ym:"Mostly Bible-teaching channels. No big mystery or history channel found.",ir:"Fair",im:"1883 photos, Dangerfield lithographs, The Graphic and Illustrated London News engravings. Strips themselves are lost.",r:"Visuals are a small set of 1883 drawings, so it leans on motion graphics."},
+{t:"The Glozel tablets",c:"Archaeology",a:"Branded a 1920s fraud, yet the fraud charge was overturned in 1931 and 1974 thermoluminescence tests dated pieces to roughly 700 BC to AD 100. The 1995 government report was never published in full.",s:[4,3,5,3],src:[["Antiquity 48 (1974), Thermoluminescence and Glozel","https://cambridge.org/core/journals/antiquity/article/thermoluminescence-and-glozel/07BD18F2E0D6B01CA55233888BD0A4E6"],["Antiquity 49 (1975), A plea for patience","https://www.cambridge.org/core/journals/antiquity/article/abs/thermoluminescence-and-glozel-a-plea-for-patience/3649CD90C5F183E4C6104DAB5D41BA89"],["Current World Archaeology, The Glozel controversy","https://the-past.com/?p=115317"],["Wikipedia: Glozel artifacts","https://en.wikipedia.org/wiki/Glozel_artifacts"]],yl:"Low in English",yt:[["The Glozel Tablets: Ancient relics or hoax?","https://www.youtube.com/watch?v=FIPbEyTa2Ho"],["L'Heure H, L'affaire Glozel (French)","https://www.youtube.com/watch?v=fOL--IbxcNs"]],ym:"Only small English channels. Stronger French coverage.",ir:"Fair",im:"1920s Agence Meurisse press photos on Gallica (likely public domain), modern museum photos on Commons.",r:"Best primary material is in French, and the story has no ending."},
+{t:"Piltdown Man: who did it",c:"Archaeology / hoax",a:"The fossil was a fake; the open part was the forger. Over 20 people were accused before a 2016 study pointed strongly at Charles Dawson alone, with motive still unknown.",s:[3,5,1,4],src:[["Natural History Museum, 2016","https://www.nhm.ac.uk/discover/news/2016/august/piltdown-man-charles-dawson-likely-fraudster.html"],["Natural History Museum: Piltdown hoax","https://www.nhm.ac.uk/discover/piltdown-man-hoax.html"],["Science News, 2016","https://www.sciencenews.org/article/notorious-ape-man-fossil-hoax-pinned-one-wrongdoer"],["Smithsonian, 2012","https://www.smithsonianmag.com/science-nature/how-to-solve-human-evolutions-greatest-hoax-167921335/"]],yl:"High",yt:[["SciShow, Anthropology's Greatest Hoax (321K views)","https://www.youtube.com/watch?v=seh6n1TQEWo"],["Plainly Difficult, 40 Year Hoax","https://www.youtube.com/watch?v=fs7T7ICPj1c"]],ym:"Also PBS Eons ran a 19-minute whodunit in 2025.",ir:"Good",im:"John Cooke's 1915 painting of the Piltdown discussion, period casts and drawings.",r:"The 2016 study mostly closed the whodunit, and big channels already did it."},
+{t:"The Vinland Map forger",c:"Archaeology / forgery",a:"Yale confirmed in 2021 the map is a 20th-century fake. Nobody knows who drew it; the main suspect was undercut by handwriting analysis, and the seller was a convicted manuscript thief.",s:[3,4,3,3],src:[["Yale News, 2021","https://news.yale.edu/2021/09/01/analysis-unlocks-secret-vinland-map-its-fake"],["Smithsonian, 2021","https://www.smithsonianmag.com/history/medieval-map-of-north-america-identified-as-20th-century-forgery-180978751/"],["GBH/NPR, 2021","https://www.wgbh.org/news/national/2021-09-30/the-vinland-map-thought-to-be-the-oldest-map-of-america-is-officially-a-fake"],["Times Higher Education, 1996","https://www.timeshighereducation.com/books/the-vinland-saga/162340.article"]],yl:"Medium",yt:[["Vinland: Viking Map or Million Dollar Hoax?","https://www.youtube.com/watch?v=B5GtLp7fb9w"],["The Vinland Map: Hoaxes Within Hoaxes","https://www.youtube.com/watch?v=WokytMR0a2c"]],ym:"",ir:"Fair",im:"Map scans exist, but the rights to a 20th-century forgery are unclear. Other medieval maps for B-roll.",r:"The headline mystery is solved, and the forger story ends without an answer."},
+{t:"The Kensington Runestone",c:"Archaeology",a:"Consensus says an 1898 Minnesota hoax, but the farmer never confessed, a leading Uppsala runologist won't call it fraud, and a decoded hidden cipher is still argued over.",s:[4,5,2,4],src:[["MNopedia (Minnesota Historical Society)","https://www.mnopedia.org/node/22434"],["Uppsala University Rune Blog, 2018","https://www.uu.se/en/department/scandinavian-languages/research/uppsala-runic-forum/rune-blog/archive/2018-02-02-kensington-and-the-greenland-saga"],["MPR News, 2011","https://www.mprnews.org/story/2011/11/16/why-the-kensington-runestone-is-a-fake"],["TIME, 1951","https://time.com/archive/6796833/science-olof-ohmans-runes"]],yl:"Medium to high",yt:[["The Kensington Runestone: a Viking mystery","https://www.youtube.com/watch?v=jG4W54-y14Q"],["Scott Wolter on the Kensington Runestone","https://www.youtube.com/watch?v=a4ml7UIw4hY"]],ym:"America Unearthed and fringe channels cover it often.",ir:"Good",im:"1910 photos, Holand's 1910 book on LOC, Larsson's 1885 rune sheet.",r:"Crowded with fringe content; needs the cipher or the Larsson sheet as the angle."},
+{t:"The Donation of Constantine",c:"Religion / forgery",a:"A forged decree propped up papal power for centuries until Lorenzo Valla exposed it in 1440. Who forged it, when, and Valla's own political motive are still debated.",s:[3,5,3,4],src:[["World History Encyclopedia","https://www.worldhistory.org/Donation_of_Constantine/"],["EBSCO Research Starters","https://www.ebsco.com/research-starters/history/donation-constantine-exposed"],["House of European History, 1520 print of Valla","https://online-collection.historia.europa.eu/en/collection/item/34262"],["Valla's treatise, Project Gutenberg","https://gutenberg.org/ebooks/70092"]],yl:"Medium",yt:[["How a Forgery Made The Pope the Most Powerful Man on Earth","https://www.youtube.com/watch?v=Z5hka1rVJa8"],["The Fake Document That Gave the Pope Power Over Kings","https://www.youtube.com/watch?v=bHatF6z07Xo"]],ym:"",ir:"Good",im:"Raphael-school fresco, 1248 Santi Quattro Coronati frescoes, early prints of Valla.",r:"No open question; the film has to sell the 700-year lie."},
+{t:"Pope Joan",c:"Religion / legend",a:"Accounts appear four centuries late, a chronicle was altered to add her, and her bust in Siena Cathedral was swapped out in 1601. A 2018 coin study claimed an erased pope.",s:[4,5,2,5],src:[["World History Encyclopedia","https://www.worldhistory.org/Pope_Joan/"],["British Library, 2018","https://www.bl.uk/stories/blogs/posts/the-female-pope"],["Catholic Encyclopedia","https://www.newadvent.org/advent/cathen/08407a.htm"],["Live Science, 2018","https://www.livescience.com/63598-female-pope-joan-medieval-coins.html"]],yl:"High",yt:[["The Secret Pope That Broke The Church","https://www.youtube.com/watch?v=nrHcTv0XZ80"],["Pope Joan: the Scandalous Female Pope the Vatican Tried to Erase","https://www.youtube.com/watch?v=2oW8t-91iDE"]],ym:"Many uploads use the same erased-by-the-Vatican hook.",ir:"Excellent",im:"Nuremberg Chronicle woodcut (1493), Boccaccio manuscripts, Reformation prints, tarot card.",r:"Heavily covered with the same angle, and almost certainly a legend."},
+{t:"The Secret Gospel of Mark",c:"Religion",a:"Only Morton Smith saw the letter in place in 1958. The pages were cut out and have been missing since about 1990, so the forgery question can never be settled by testing.",s:[5,4,4,2],src:[["Biblical Archaeology Society review","https://www.biblicalarchaeology.org/reviews/ancient-gospel-or-modern-forgery/"],["USC Scalar, Gospel Thrillers","https://scalar.usc.edu/works/gospel-thrillers/the-secret-gospel-of-mark"],["Yale University Press, 2023","https://yalebooks.yale.edu/9780300254938/the-secret-gospel-of-mark"],["Wikipedia: Secret Mark","https://en.wikipedia.org/wiki/Secret_Mark"]],yl:"Low to medium",yt:[["Bart Ehrman: Did Morton Smith Forge Secret Mark?","https://www.youtube.com/watch?v=Zpgj9HeVC_4"],["The Secret Gospel of Mark: Fraud or Authentic?","https://www.youtube.com/watch?v=aZCha0Ux0AM"]],ym:"Mostly lectures and podcasts, few produced documentaries.",ir:"Poor",im:"Old LOC photos of Mar Saba monastery; images of the letter itself are likely copyrighted.",r:"Sexual subtext risks limited ads, and the visuals are thin."},
+{t:"Louis Le Prince vanishes",c:"Vanishing",a:"The man who filmed the first motion pictures vanished from a train in 1890 before showing his work in New York. His son, who testified against Edison, was found shot in 1901.",s:[5,4,2,3],src:[["Times Higher Education, 1999","https://www.timeshighereducation.com/features/a-movie-murder-mystery/147314.article"],["ACMI, 2021","https://www.acmi.net.au/stories-and-ideas/tragedy-louis-le-prince/"],["Yorkshire Post, 2020","https://www.yorkshirepost.co.uk/heritage-and-retro/heritage/the-unsolved-mystery-of-yorkshires-vanished-film-pioneer-2945313"],["National Science and Media Museum","https://blog.scienceandmediamuseum.org.uk/louis-le-prince-created-the-first-ever-moving-pictures/"]],yl:"High",yt:[["The Unsolved Disappearance of the Man Who Invented Motion Pictures","https://www.youtube.com/watch?v=jWLFqiPiBHU"],["Louis Le Prince: He Invented Film, Then Vanished","https://www.youtube.com/watch?v=pCBzDmE1JBU"]],ym:"A mystery-channel staple, plus the 2015 film The First Film.",ir:"Fair",im:"His 1888 footage is public domain by age, but only seconds long. Museum scans are non-commercial.",r:"Needs a fresh sub-angle such as the son's death."},
+{t:"Rudolf Diesel vanishes",c:"Vanishing / conspiracy",a:"Disappeared from a ship in 1913 on his way to talks on British submarine engines. Suicide was the verdict; spies, oil trusts and a secret escape to Canada are the theories.",s:[4,5,2,4],src:[["TIME, 2015","https://time.com/4049401/diesel-disappearance/"],["HISTORY.com","https://www.history.com/this-day-in-history/september-29/inventor-rudolf-diesel-vanishes"],["Smithsonian, 2016","https://www.smithsonianmag.com/smart-news/when-inventor-diesel-engine-disappeared-180960635/"],["Publishers Weekly, 2023","https://www.publishersweekly.com/9781982169909"]],yl:"High",yt:[["The Unsolved Disappearance of Rudolf Diesel","https://www.youtube.com/watch?v=vYvNvR7w_3c"],["Rudolf Diesel Vanished in 1913. Clues Don't Fit","https://www.youtube.com/watch?v=s_VPN96_idI"]],ym:"A 2023 bestseller set off a wave of videos.",ir:"Good",im:"Pre-1913 portraits, patent drawings, period front pages.",r:"Saturated since 2023."},
+{t:"The death of Meriwether Lewis",c:"Death / conspiracy",a:"Shot twice at an inn in 1809 with no witness. The innkeeper's wife told several versions, murder theories persist, and the Park Service has refused to let descendants exhume him.",s:[4,4,4,2],src:[["Smithsonian, 2009","https://www.smithsonianmag.com/history/meriwether-lewis-mysterious-death-144006713/"],["JSTOR Daily, 2019","https://daily.jstor.org/the-mysterious-death-of-meriwether-lewis"],["Scientific American, 2009","https://www.scientificamerican.com/blog/news-blog/was-meriwether-lewis-of-lewis-and-c-2009-07-08/"],["National Park Service","https://www.nps.gov/articles/lewis-s-death.htm"]],yl:"Low to medium",yt:[["Mysterious Circumstance: The Death of Meriwether Lewis","https://www.youtube.com/watch?v=nAw8-xoZsiY"],["Was the Lewis & Clark Explorer Secretly Assassinated?","https://www.youtube.com/watch?v=0i5PQs7WXMY"]],ym:"One feature film and a few explainers.",ir:"Fair",im:"Peale portraits, expedition art and maps; nothing of the death itself.",r:"Visually thin, and the exhumation fight is old news."},
+{t:"The Hammarskjöld crash",c:"Conspiracy",a:"The UN Secretary-General's plane went down in 1961. The UN's own investigator says an attack is plausible and that member states almost certainly still hold undisclosed records.",s:[5,5,4,2],src:[["UN News, 2017","https://news.un.org/en/story/2017/10/569262"],["UN report A/73/973, 2019","https://digitallibrary.un.org/record/3829968/files/A_73_973-EN.pdf"],["UN Delegate, 2024","https://www.un.org/en/delegate/63-years-later-mystery-still-surrounds-death-dag-hammarskj%C3%B6ld"],["UNRIC, 2026","https://unric.org/en/dag-hammarskjold-65-years-of-un-remembrance/"],["HISTORY.com","https://www.history.com/news/dag-hammarskjold-death-plane-crash"]],yl:"Low to medium",yt:[["Cold Case Hammarskjöld (2019 film) trailer","https://www.youtube.com/watch?v=fTbMZ-lhJeo"],["Was Hammarskjold Assassinated?","https://www.youtube.com/watch?v=btlbKUvaT24"]],ym:"A 2019 feature film owns it; faceless YouTube coverage looks sparse.",ir:"Poor",im:"UN crash-site photos and film exist but are UN copyright. Plan on maps, document scans and motion graphics.",r:"Free footage is scarce."},
+{t:"The Gulf of Tonkin incident",c:"Conspiracy / cover-up",a:"The NSA's own historian concluded the second 1964 attack never happened and that intercepts were skewed to fit the claim.",s:[3,5,1,4],src:[["NSA Cryptologic Quarterly, Hanyok","https://media.defense.gov/2021/Jun/29/2002751691/-1/-1/0/SKUNKS.PDF"],["National Security Archive, 2005","https://nsarchive2.gwu.edu/NSAEBB/NSAEBB132/press20051201.htm"],["NSA.gov releases","https://www.nsa.gov/Helpful-Links/NSA-FOIA/Declassification-Transparency-Initiatives/Historical-Releases/Gulf-of-Tonkin/smdpage14697/3/"],["Hanyok, A Response (2006)","https://media.defense.gov/2021/Jun/29/2002751593/-1/-1/0/A_RESPONSE.PDF"]],yl:"High",yt:[["The Lie That Started A War","https://www.youtube.com/watch?v=THlV61veASA"],["The Gulf of Tonkin Incident: The Incident that Never Happened","https://www.youtube.com/watch?v=DBoTMEpbKkc"]],ym:"The never-happened angle is now mainstream.",ir:"Good",im:"US Navy photos, public-domain federal footage, the declassified documents.",r:"Exhaustively covered."},
+{t:"The USS Maine explosion",c:"Conspiracy / media",a:"Two Navy boards blamed a mine; Rickover's 1976 study blamed a coal-bunker fire. The Navy's historian now calls a mine highly unlikely, yet the mine verdict helped start a war.",s:[3,5,2,5],src:[["Naval History and Heritage Command, H-Gram 015","https://history.navy.mil/about-us/leadership/director/directors-corner/h-grams/h-gram-015/h-015-3.html"],["NHHC, Destruction of the USS Maine","https://history.navy.mil/research/publications/documentary-histories/united-states-navy-s/destruction-of-the-m.html"],["Rickover, 1976 (full text)","https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/USN%20Manuals%20and%20Reports/USN.HOW%20.THE.BATTLESHIP.MAINE.WAS.DESTROYED.Rickover.pdf"]],yl:"Medium to high",yt:[["The Destruction of USS Maine: What actually happened?","https://www.youtube.com/watch?v=xE7IIaliZjk"],["REMEMBER THE MAINE: The Explosion That Started a War","https://www.youtube.com/watch?v=mnRf0Ftcz_Y"]],ym:"",ir:"Excellent",im:"LOC 1898 wreck photos, Navy photos, yellow-press front pages, 1898 actuality films.",r:"Mostly settled toward an internal cause."},
+{t:"The Reichstag fire",c:"Conspiracy",a:"Historians still split on whether van der Lubbe acted alone. A 1955 SA man's affidavit, published in 2019, says the SA brought him to a building already burning.",s:[4,5,3,4],src:[["Times of Israel / AFP, 2019","https://www.timesofisrael.com/newly-uncovered-testimony-casts-doubt-on-nazi-reichstag-fire-claims/"],["HistoryNet, 2023","https://www.historynet.com/reichstag-fire/"],["Richard J. Evans, LRB, 2014","https://www.lrb.co.uk/v36/n09/richard-j-evans/the-conspiracists"],["OUP blog, Benjamin Carter Hett, 2013","https://blog.oup.com/2013/12/reichstag-fire-conspiracy-theories/"]],yl:"Medium to high",yt:[["Timeline: Hitler and the Reichstag Fire","https://www.youtube.com/watch?v=gxizLTKlPgU"],["The Reichstag fire of 1933: Who was the perpetrator?","https://www.youtube.com/watch?v=2YI00oNMe8I"]],ym:"The 2019-affidavit angle is less covered.",ir:"Good",im:"Bundesarchiv photos on Commons (CC BY-SA, credit needed), trial photos.",r:"Nazi imagery can trigger limited ads."},
+{t:"The Gunpowder Plot and Cecil",c:"Conspiracy",a:"The anonymous letter that exposed the plot has no known author, the official discovery accounts conflict, and writers since 1897 argue Robert Cecil knew early or steered it.",s:[4,5,2,4],src:[["Gerard, What Was the Gunpowder Plot? (1897)","https://famous-trials.com/gunpowder/2776-gerards-account-of-the-plots-discovery"],["Gardiner, What Gunpowder Plot Was (1897)","https://www.gutenberg.org/files/34606/34606.txt"],["The Irish Times, 1996","https://www.irishtimes.com/culture/plot-behind-the-gunpowder-plot-1.91671"],["UK National Archives blog","https://blog.nationalarchives.gov.uk/how-the-gunpowder-treason-was-discovered/"]],yl:"High (medium for the Cecil angle)",yt:[["The Gunpowder Plot: Full Documentary","https://www.youtube.com/watch?v=BDs5IpN5QDo"],["Gunpowder, Treason and Plot (C4, 2001)","https://www.youtube.com/watch?v=StwIeUnz0FQ"]],ym:"Re-covered every 5 November.",ir:"Good",im:"Engravings of the plotters, the letter, execution prints, portraits.",r:"Heavily covered in general."},
+{t:"The Phantom Time Hypothesis",c:"Conspiracy theory",a:"Claims 297 years of the early Middle Ages were invented. Scholars reject it; the honest story is why it appeals and how astronomy and tree rings refute it.",s:[2,3,1,3],src:[["Wikipedia","https://en.wikipedia.org/wiki/Phantom_time_conspiracy_theory"],["Big Think","https://bigthink.com/the-past/phantom-time-hypothesis/"],["Discover Magazine","https://discovermagazine.com/the-sciences/what-is-the-truth-behind-the-controversial-phantom-time-hypothesis"]],yl:"High",yt:[["300 Missing Years: The Phantom Time Hypothesis","https://www.youtube.com/watch?v=Ex5vWUfUzN0"],["We're Living in 1728, Not 2025","https://www.youtube.com/watch?v=ktGid7013A0"]],ym:"A recurring viral topic.",ir:"Fair",im:"Carolingian manuscripts and Aachen photos; the rest is motion graphics.",r:"Debunked and saturated; fits a Short better."},
+{t:"Rennes-le-Château",c:"Conspiracy / hoax",a:"The Priory of Sion was a confessed hoax, but the priest Saunière's spending still outruns what a 1911 church commission could account for.",s:[4,5,1,4],src:[["Wikipedia: Bérenger Saunière","https://en.wikipedia.org/wiki/B%C3%A9renger_Sauni%C3%A8re"],["Rosslyn Chapel article","https://www.rosslynchapel.com/wp-content/uploads/2020/02/256_Rosslyn_Article_Holy_Blood_and_the_Holy_Grail.pdf"],["CESNUR, Introvigne, 2006","https://www.cesnur.org/2006/mi_chaumeil_en.htm"],["Live Science","https://www.livescience.com/284-voice-reason-exposing-da-vinci-hoax.html"]],yl:"High",yt:[["Inside the Priory of Sion","https://www.youtube.com/watch?v=5vu9jLZ7B0g"],["Shadow of the Templars","https://www.youtube.com/watch?v=YFu_HYZqZv0"]],ym:"Fifty years of TV plus the Da Vinci Code wave.",ir:"Good",im:"Public-domain Saunière photo, CC photos of the church and tower.",r:"Covered to death."},
+{t:"Kaspar Hauser",c:"Mystery / conspiracy",a:"Three DNA tests disagreed for 30 years over whether he was a stolen prince of Baden. The 2024 test says no, which leaves who he was, and who stabbed him, unanswered.",s:[5,5,3,4],src:[["University of Bath, 2024","https://bath.ac.uk/announcements/new-dna-analysis-helps-bust-200-year-old-royal-conspiracy-theory"],["CNN via AOL, 2024","https://www.aol.com/dna-analysis-unravels-mystery-lost-070020578.html"],["History Today","https://www.historytoday.com/archive/months-past/death-caspar-hauser"],["Encyclopedia.com","https://encyclopedia.com/people/history/german-history-biographies/kaspar-hauser"],["Wikipedia: Kaspar Hauser","https://en.wikipedia.org/wiki/Kaspar_Hauser"]],yl:"Medium",yt:[["Weird History: The Strange Story of Kaspar Hauser","https://www.youtube.com/watch?v=rGzgPiiLeQc"],["The Curious Case of Kaspar Hauser: Prof. Turi King","https://www.youtube.com/watch?v=dTWEhtOaU7M"]],ym:"Plenty of wild-child videos; few built around the DNA fight and the stabbing.",ir:"Good",im:"1830 Kreul portrait, lithographs, his own drawings, period Nuremberg and Ansbach engravings.",r:"Don't sell the prince theory as still open; the 2024 result is the twist."},
+{t:"The Count of Saint-Germain",c:"Mystery",a:"An 18th-century courtier rumoured immortal. His birth, name and money were never established; records show he died nearly broke in 1784.",s:[3,3,2,3],src:[["Deutsche Biographie","https://www.deutsche-biographie.de/119044048.html"],["New World Encyclopedia","https://www.newworldencyclopedia.org/entry/Count_of_Saint_Germain"],["Wikipedia","https://en.wikipedia.org/wiki/Count_of_St._Germain"]],yl:"High",yt:[["Real Life IMMORTAL: The Count of Saint Germain","https://www.youtube.com/watch?v=JlOcpAt8Z6o"],["Did the Most Mysterious Man in History Actually Exist?","https://www.youtube.com/watch?v=LjNxw6tPgR0"]],ym:"",ir:"Fair",im:"Only a few portraits; the rest is Versailles and alchemy engravings.",r:"Thin record, and the honest answer deflates the mystery."}
+];
+</script>
+<script>
+{
+const L=["Hidden angle","Source depth","Low coverage","Imagery"],K=["--c1","--c2","--c3","--c4"];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+T.forEach((x,i)=>{x.tot=x.s.reduce((a,b)=>a+b);x.id=i});
+const rank=[...T].sort((a,b)=>b.tot-a.tot||b.s[0]-a.s[0]||b.s[2]-a.s[2]);rank.forEach((x,i)=>x.r=i+1);
+const board=document.getElementById("board");let key="tot",open=new Set();
+function draw(){
+ const arr=[...T].sort(key==="tot"?(a,b)=>a.r-b.r:key==="name"?(a,b)=>a.t.localeCompare(b.t):(a,b)=>b.s[key]-a.s[key]||a.r-b.r);
+ board.innerHTML=arr.map(x=>`<li class="${x.r<=3?"top":""} ${open.has(x.id)?"open":""}" data-id="${x.id}">
+ <button class="row" aria-expanded="${open.has(x.id)}"><span class="rk">${x.r}</span><span class="nm">${esc(x.t)}<small>${esc(x.c)}</small></span>
+ <span class="bar" aria-label="${x.s.map((v,j)=>L[j]+" "+v).join(", ")}">${x.s.map((v,j)=>`<i style="width:${v*5}%;--k:var(${K[j]})"></i>`).join("")}</span>
+ <span class="tot">${x.tot}<small>/20</small></span></button>
+ <div class="det"><div class="sc">${x.s.map((v,j)=>`<span>${L[j]}: <b>${v}</b></span>`).join("")}</div>
+ <p>${esc(x.a)}</p><div class="g">
+ <div><h4>Sources</h4><ul>${x.src.map(s=>`<li><a href="${esc(s[1])}">${esc(s[0])}</a></li>`).join("")}</ul></div>
+ <div><h4>YouTube coverage: ${esc(x.yl)}</h4><ul>${x.yt.map(s=>`<li><a href="${esc(s[1])}">${esc(s[0])}</a></li>`).join("")}</ul>${x.ym?`<p style="margin-top:6px;color:var(--mut)">${esc(x.ym)}</p>`:""}</div>
+ <div><h4>Free imagery: ${esc(x.ir)}</h4><p>${esc(x.im)}</p><h4>Risk</h4><p>${esc(x.r)}</p></div>
+ </div></div></li>`).join("");
+}
+board.addEventListener("click",e=>{const b=e.target.closest(".row");if(!b)return;const id=+b.parentElement.dataset.id;open.has(id)?open.delete(id):open.add(id);draw()});
+document.querySelectorAll(".sorts button").forEach(b=>b.addEventListener("click",()=>{key=b.dataset.k;if(/^\d$/.test(key))key=+key;document.querySelectorAll(".sorts button").forEach(o=>o.setAttribute("aria-pressed",o===b));draw()}));
+addEventListener("claude:export",e=>e.detail.setRows("#board",rank.map(x=>({Rank:x.r,Topic:x.t,Category:x.c,"Hidden angle":x.s[0],"Source depth":x.s[1],"Low coverage":x.s[2],Imagery:x.s[3],Total:x.tot,Angle:x.a,Sources:x.src.map(s=>s[0]+" "+s[1]).join("; "),YouTube:x.yl+": "+x.yt.map(s=>s[0]+" "+s[1]).join("; "),"Imagery notes":x.ir+": "+x.im,Risk:x.r}))));
+draw();
+}
+</script>
+</body></html>
