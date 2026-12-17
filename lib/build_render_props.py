@@ -1084,9 +1084,22 @@ def main() -> int:
     print(f"order: {reordered} cuts re-sequenced to follow the scene plan")
     print(f"proxies: {proxied} oversized assets replaced (stills {PROXY_MAX}px, footage 1080p)")
     print(f"timeline: {t:.2f}s over {len(ed['cuts'])} cuts")
-    print(f"captions: {len(captions)} words from the script, "
-          f"{corrected} re-timed where the transcript disagreed, "
-          f"last at {captions[-1]['endMs'] / 1000:.2f}s")
+    # `captions[-1]` on an EMPTY list, which is how this crashed on
+    # bakumatsu 2026-12-16 — after render_props.json had already been
+    # written three lines above. The artifact was complete, the exit code
+    # said 1, and the only thing wrong was a summary line. A build step that
+    # reports failure on finished work is worse than one that says nothing:
+    # the runner reads the exit code, and this one is now the gate between a
+    # valid edit and the render.
+    if captions:
+        print(f"captions: {len(captions)} words from the script, "
+              f"{corrected} re-timed where the transcript disagreed, "
+              f"last at {captions[-1]['endMs'] / 1000:.2f}s")
+    else:
+        print("captions: NONE — no word timings were built for this film. "
+              "scripts/align_narration.py over the section WAVs is what "
+              "produces them; the props are written and the film will "
+              "render without a caption track, as film #2 did.")
     print(f"mix: {mixed} ({dur(mixed):.2f}s)")
     if rise_report["bed"]:
         print(f"music rises: {rise_report['rises_kept']} kept, "

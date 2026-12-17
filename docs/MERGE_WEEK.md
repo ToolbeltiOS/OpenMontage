@@ -87,7 +87,33 @@ on every scan decode.
 
 ---
 
-## 4. `resume_state.py` contradicts itself
+## 4. `in_seconds` / `out_seconds` mean two different things
+
+In `edit_decisions.json` a cut's `in_seconds` and `out_seconds` are points
+**inside its source clip**. In `render_props.json` the same two key names are
+**positions on the film timeline**. `lib/build_render_props.py` converts
+between them, correctly, and nothing says so anywhere near either file.
+
+Measured on bakumatsu, 2026-12-16: all 151 cuts in the EDL read
+`in_seconds: 0.0` with `out_seconds` from 1.8 to 19.8 — every cut starting at
+the head of its source, with hold durations. Read as timeline positions that
+is a 19.8-second film, and the file's own `total_duration_seconds` says
+1279.3. A reader who checks the span before the total concludes the edit is
+catastrophically wrong; I did, on this film, and had to retract it.
+
+It is also load-bearing in one direction: `lib/buildability.frame_span` and
+`check_narration_relay` treat those keys as timeline positions, which is
+right for `render_props.json` and would be silently wrong against the EDL.
+Nothing stops the next reader pointing either at the other file.
+
+Fix: rename them in the EDL to `source_in_seconds` / `source_out_seconds`,
+or — cheaper and enough — state the semantics in both schemas and refuse a
+cut whose `in_seconds` exceeds `total_duration_seconds`, which is the
+cross-check that distinguishes the two readings without renaming anything.
+
+---
+
+## 5. `resume_state.py` contradicts itself
 
 Found 2026-12-16 on the bakumatsu assets re-run. `state()` checks the
 artifact and reported:
@@ -106,7 +132,7 @@ checkpoint believed over the artifact — in a third form.
 
 ---
 
-## 5. Two lists describe the assets stage's output
+## 6. Two lists describe the assets stage's output
 
     lib/checkpoint.STAGE_OUTPUTS["assets"]  -> asset_manifest.json, bed_intake.json
     resume_state.STAGE_ARTIFACT["assets"]   -> asset_bank.json
@@ -119,7 +145,7 @@ ways, fixed 2026-12-16: two readers of one thing disagreeing about its shape.
 
 ---
 
-## 6. Cut the `node_modules` symlink — **the check is in, the link is gone**
+## 7. Cut the `node_modules` symlink — **the check is in, the link is gone**
 
 Kept here as a closed item until somebody confirms it on a fresh clone. The
 start check `run_weekly.sh` refuses on a symlinked or partial

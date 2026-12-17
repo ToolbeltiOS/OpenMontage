@@ -884,8 +884,62 @@ stage_finished_anyway() {
 # written mid-stage — or exits non-zero when the artifact is missing or
 # invalid, which is still a failed stage. It refuses the `script` stage by
 # name: that checkpoint carries the owner's reply at the gate.
+# THE MODEL'S JOB ENDS AT THE DECISION.
+#
+# The edit stage owes five outputs. One of them — edit_decisions.json — is a
+# judgement: which cut lands where, how long it holds, which bed plays under
+# which act. The other four are ARITHMETIC performed on that judgement:
+# lib/build_render_props.py turns the EDL into the props Remotion reads and
+# drives lib/mix_audio.py from the EDL's own `music` block, which the
+# artifact itself calls "the source of truth ... renders/mix_report.json is
+# the measured RESULT of this block, not a second opinion".
+#
+# So a model that has made the decision has finished the part only a model
+# can do, and on 2026-12-16 the edit stage spent its whole 81-turn cap, wrote
+# a valid 151-cut EDL on the measured clock (1279.3s against the narration's
+# 1279.23s), and was failed for not having run two deterministic scripts.
+# $9.27 for a decision that was right, refused over bookkeeping a shell can
+# do in ninety seconds.
+#
+# The runner therefore finishes them HERE, before it judges the hand-off, and
+# only when the EDL validates against its own schema — an invalid EDL is a
+# stage that genuinely did not finish, and nothing is built from it.
+complete_stage_outputs() {
+  local stage="$1" ed valid
+  [[ "$stage" == "edit" ]] || return 0
+  ed="$REPO/projects/$SLUG/artifacts/edit_decisions.json"
+  [[ -f "$ed" ]] || return 0
+
+  valid="$("$PY" -c '
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from schemas import artifacts as A
+try:
+    A.validate_artifact("edit_decisions", json.load(open(sys.argv[2])))
+    print("VALID")
+except Exception as error:
+    print(f"INVALID {type(error).__name__}: {str(error)[:200]}")
+' "$REPO" "$ed" 2>&1)" || valid="INVALID (the validator itself failed)"
+  if [[ "$valid" != VALID* ]]; then
+    say "edit: edit_decisions.json does NOT validate — building nothing from it"
+    say "      $valid"
+    return 0
+  fi
+
+  say "edit: the EDL validates — the runner builds the props and the mix itself"
+  "$PY" "$REPO/lib/build_render_props.py" --project "$SLUG" \
+      "$REPO/projects/$SLUG/assets/music/candidates" --reuse-audio \
+      2>&1 | sed 's/^/         /' || \
+    say "      build_render_props exited non-zero — the reconciler below is \
+what decides whether what it did leave is enough"
+  return 0
+}
+
 reconcile_stage() {
   local stage="$1" out
+  # Deterministic outputs first, THEN the judgement. See
+  # complete_stage_outputs: the model's job ends at the decision.
+  complete_stage_outputs "$stage"
   out="$("$PY" "$REPO/scripts/reconcile_checkpoint.py" \
           --project "$SLUG" --stage "$stage" 2>&1)" || {
     printf '%s\n' "$out"
