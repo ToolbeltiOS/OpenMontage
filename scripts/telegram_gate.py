@@ -236,8 +236,52 @@ def angle_lines(project: str, script_path: Path) -> list[str]:
 # can actually have an opinion about.
 
 
+#: How much of the notes stage's own closing report goes in the repost. Its
+#: reason is the whole point of saying the script is unchanged, so this is
+#: generous; Telegram's message limit is 4096.
+NOTES_REPORT_CHARS = 2600
+
+
+def revision_line(attempt: int, outcome: str | None,
+                  report: str | None) -> tuple[str, str]:
+    """(what goes beside the gate's name, what goes under the question).
+
+    "(REVISED)" OVER AN UNCHANGED SCRIPT IS A LIE, and it was told once. On
+    2026-12-17 the notes stage was asked to "use Pixazo so it looks better"
+    on three slides and correctly refused: the script has sections and not
+    slides, the schema sets additionalProperties false, and the reason given
+    is the one the scene director's third refusal exists to refuse. The
+    repost still went out headed "(revised)". An owner reading that looks for
+    the change, does not find it, and approves anyway — which is the same
+    informed-consent failure as an "ok" on frames that never uploaded.
+
+    So a refusal says so IN THE HEADER and carries the stage's own reason
+    underneath, because "your notes were not applied" without a reason is
+    only half the message.
+    """
+    if attempt <= 1:
+        return "", ""
+    if outcome == "refused":
+        detail = (report or "").strip()
+        under = ("\n\n<b>YOUR NOTES WERE NOT APPLIED.</b> The script below is "
+                 "byte for byte the one you already saw. The notes stage "
+                 "refused, and this is its reason:")
+        if detail:
+            under += f"\n\n<pre>{telegram.escape(detail[:NOTES_REPORT_CHARS])}</pre>"
+        else:
+            under += ("\n\n<i>It left no report. The script is unchanged; "
+                      "nothing says why.</i>")
+        under += ("\n\nReply <b>ok</b> to approve the script as it stands, "
+                  "or <b>no</b> to stop. A second round of notes is not "
+                  "applied.")
+        return " — UNCHANGED, NOTES REFUSED", under
+    return " (revised)", ""
+
+
 def post(project: str, script_path: Path, frames: list[Path],
          title: str, outline: list[str], attempt: int = 1,
+         notes_outcome: str | None = None,
+         notes_report: str | None = None,
 ) -> dict:
     """Post the four things, and report what of it actually arrived.
 
@@ -248,9 +292,10 @@ def post(project: str, script_path: Path, frames: list[Path],
     one. Now an upload that fails is said out loud, in the same message that
     asks for the reply.
     """
+    revised, unchanged_note = revision_line(attempt, notes_outcome,
+                                           notes_report)
     header = (f"<b>{title}</b>\n"
-              f"<i>{project}</i> — script gate"
-              + (" (revised)" if attempt > 1 else "") + "\n"
+              f"<i>{project}</i> — script gate" + revised + "\n"
               + f"<i>{fact_line(project, script_path)}</i>\n\n"
               + "\n".join(angle_lines(project, script_path)) + "\n\n"
               + "\n".join(outline[:40]))
@@ -281,7 +326,10 @@ def post(project: str, script_path: Path, frames: list[Path],
 
     telegram.require(
         "Reply <b>ok</b> to continue, <b>no</b> to abort, or send notes.\n"
-        "Notes are applied and reposted once. Silence aborts." + note)
+        "Notes are applied and reposted once. Silence aborts."
+        + unchanged_note + note)
+    report["notes_outcome"] = notes_outcome
+    report["said_unchanged"] = bool(unchanged_note)
     return report
 
 
@@ -297,6 +345,16 @@ def main() -> int:
     ap.add_argument("--notes-out", default=None,
                     help="where to write notes if the reply is notes")
     ap.add_argument("--attempt", type=int, default=1)
+    ap.add_argument("--notes-outcome", default=None,
+                    choices=(None, "", "applied", "refused"),
+                    help="whether the notes stage actually changed the "
+                         "script. The runner decides it by hashing the file "
+                         "before and after, because a stage may legitimately "
+                         "REFUSE a note and a repost headed '(revised)' over "
+                         "an unchanged script is a lie.")
+    ap.add_argument("--notes-report", default=None,
+                    help="the notes stage's own closing report, carried into "
+                         "a refusal repost so the owner reads the reason")
     args = ap.parse_args()
 
     script_path = Path(args.script)
@@ -345,10 +403,16 @@ def main() -> int:
         return 6
 
     offset = telegram.drain()
+    notes_report = None
+    if args.notes_report and Path(args.notes_report).exists():
+        notes_report = Path(args.notes_report).read_text(errors="replace")
     report = post(args.project, text_path, frames, title, outline,
-                  args.attempt)
+                  args.attempt, notes_outcome=args.notes_outcome,
+                  notes_report=notes_report)
     print(f"posted: script={'attached' if report['script'] else 'AS TEXT'}, "
-          f"frames {report['frames_sent']}/{report['frames_expected']}")
+          f"frames {report['frames_sent']}/{report['frames_expected']}"
+          + (", SAID THE SCRIPT IS UNCHANGED" if report.get("said_unchanged")
+             else ""))
 
     verdict, text = telegram.await_reply(offset, args.hours)
     print(f"gate: {verdict}")

@@ -22,13 +22,64 @@ stage did, costs that twice.
 
 ## Your turn budget is real
 
-The runner passes `--max-turns`. When you hit it the stage FAILS — it is not
-resumed, because a stage that spent its budget will spend it again. The caps
-are: script 60, scene_plan 40, assets 30, edit 30.
+The runner passes `--max-turns`, and the number it passes is in the prompt it
+gave you. It is derived from what your stage has actually taken —
+`config/stage_caps.json` holds the measurements, `lib/stage_caps.py` the
+arithmetic — so it is roomy, and a stage that meets it has almost always
+stopped making progress rather than run out of room.
+
+**A stage that hits it FAILS and is not resumed**, because a stage that spent
+its budget will spend it again.
 
 If you are going to run out, **stop and write what you have** with a clear
 note of what is missing. A stage that lands an honest partial artifact can be
 re-entered. A stage that dies mid-thought at the cap leaves nothing.
+
+## ONE CALL MEANS ONE COMMAND
+
+A turn is a round trip, not a command. Every tool call you make is one turn
+of the cap and one full re-read of your context — the bill for this pipeline
+is context size times turns, which is why a 36-minute stage costs $18 — so
+**put everything you already know you need into one call.**
+
+```
+# ONE turn
+ls projects/$SLUG/artifacts/ && \
+  .venv/bin/python scripts/resume_state.py --project $SLUG && \
+  head -40 projects/$SLUG/artifacts/scene_plan.json
+```
+
+```
+# THREE turns, three context re-reads, for the same three answers
+ls projects/$SLUG/artifacts/
+.venv/bin/python scripts/resume_state.py --project $SLUG
+head -40 projects/$SLUG/artifacts/scene_plan.json
+```
+
+This is not a style preference. Measured on the 2026-12-17 run: the edit
+stage took 159 CLI turns at about 76,000 tokens of context each, and a
+double-digit number of those turns asked one short question that could have
+travelled with the one before it.
+
+**The rule, concretely:**
+
+- Chain reads with `&&` and separate their output with `echo "=== label"`.
+  One call can answer six questions.
+- A loop belongs in the call, not in your turns: `for p in a b c; do ... done`
+  is one turn, three calls are three.
+- Do not run a command to find out what to run next when both were knowable.
+  `ls` then `cat` on a path you could have globbed is two turns for one fact.
+- **Do not poll.** `sleep 120; ls renders/` is a turn that buys nothing and
+  it is denied anyway — see *Never wait for a render* below.
+- When a call is DENIED, read the denial before trying a variant. The run log
+  now names the tool and the command of every denial, and the common ones are
+  denied on purpose: `curl`, `git push`, anything that writes shared code. A
+  second spelling of a denied command is a second denied turn.
+
+**Where this does not apply.** Do not batch a command whose argument depends
+on the output of the one before it, and do not batch a write with the read
+that justifies it. Guessing a path to save a turn and then writing to it is
+how a stage overwrites the wrong file.
 
 ## Start here, every time
 

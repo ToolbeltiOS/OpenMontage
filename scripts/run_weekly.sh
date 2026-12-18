@@ -393,6 +393,10 @@ say() { printf '\n== %s == %s\n' "$(date +%H:%M:%S)" "$*"; }
 #: what it printed sent the owner "PLUG IN — the run starts in one hour" at
 #: 09:08 on a Thursday, 33 hours early. A script whose branches cannot be
 #: exercised without messaging somebody gets exercised in production.
+#: Whether the notes stage changed the script. "applied", "refused", or
+#: empty on the first time round when no notes have been asked for.
+NOTES_OUTCOME=""
+
 NOTIFY="${NOTIFY:-1}"
 
 notify() {  # best effort; a notifier that raises must not stop a render
@@ -2307,7 +2311,9 @@ while true; do
     --project "$SLUG" \
     --script "$REPO/projects/$SLUG/artifacts/script.json" \
     --frames "$REPO/projects/$SLUG/renders/style" \
-    --hours "$GATE_HOURS" --attempt "$ATTEMPT"
+    --hours "$GATE_HOURS" --attempt "$ATTEMPT" \
+    --notes-outcome "$NOTES_OUTCOME" \
+    --notes-report "$LOGDIR/notes_stage.log"
   GATE=$?
   case "$GATE" in
     0)  say "approved"
@@ -2336,13 +2342,37 @@ written, so a resume would ask again"
     10) say "notes received — applying"
         ATTEMPT=2
         if [[ "$DRY_RUN" != "1" ]]; then
+          # WHAT THE SCRIPT WAS, SO THE REPOST CAN TELL THE TRUTH. The notes
+          # stage is allowed to REFUSE a note — on 2026-12-17 it correctly
+          # refused one asking for a change the script's schema forbids —
+          # and the repost went out headed "(revised)" over a script that
+          # had not changed by a byte. An owner reading "(revised)" looks
+          # for the change, does not find it, and approves anyway.
+          SCRIPT_BEFORE="$(shasum -a 256 \
+            "$REPO/projects/$SLUG/artifacts/script.json" 2>/dev/null \
+            | cut -d' ' -f1)"
           claude_stage "notes" "$LOGDIR/notes_stage" \
             "Apply the notes in projects/$SLUG/artifacts/script_notes.txt
 to projects/$SLUG/artifacts/script.json. Change nothing else.
 
 Read docs/STAGE_CONTRACT.md, not AGENT_GUIDE.md. You have $TURNS_NOTES turns:
-this is an edit to one file, not a stage." "$TURNS_NOTES" \
+this is an edit to one file, not a stage.
+
+IF YOU REFUSE A NOTE, SAY SO AND CHANGE NOTHING. A refusal is a legitimate
+answer and the runner reports it as one: the repost will say the script is
+UNCHANGED and carry your closing report, so the owner reads your reason
+rather than looking for a change that is not there. Do not make a token edit
+to look responsive." "$TURNS_NOTES" \
             || fail "applying notes" "$(stage_evidence "$LOGDIR/notes_stage")"
+          SCRIPT_AFTER="$(shasum -a 256 \
+            "$REPO/projects/$SLUG/artifacts/script.json" 2>/dev/null \
+            | cut -d' ' -f1)"
+          if [[ "$SCRIPT_BEFORE" == "$SCRIPT_AFTER" ]]; then
+            NOTES_OUTCOME="refused"
+            say "the notes stage changed NOTHING — reposting as unchanged"
+          else
+            NOTES_OUTCOME="applied"
+          fi
         fi
         ;;
     5)  fail "script gate" "the script stage produced no script.json" ;;
