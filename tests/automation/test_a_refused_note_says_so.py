@@ -151,9 +151,9 @@ class TestTheStageContract:
         assert "## ONE CALL MEANS ONE COMMAND" in contract
         assert "A turn is a round trip, not a command" in contract
 
-    def test_it_shows_both_shapes(self, contract):
+    def test_it_shows_the_cost_of_not_batching(self, contract):
         assert "# ONE turn" in contract
-        assert "# THREE turns" in contract
+        assert "TWO turns" in contract
 
     def test_it_is_measured_not_asserted(self, contract):
         assert "159 CLI turns" in contract
@@ -164,13 +164,13 @@ class TestTheStageContract:
         assert "sleep 120" in contract
 
     def test_it_says_to_read_a_denial_before_retrying(self, contract):
-        assert "read the denial before trying a variant" in contract
+        assert "Read a DENIED before trying a variant" in contract
         assert "second denied turn" in contract
 
     def test_it_says_where_the_rule_does_not_apply(self, contract):
         """Batching a write with the read that justifies it is how a stage
         overwrites the wrong file."""
-        assert "Where this does not apply" in contract
+        assert "Not when the second command depends on the first" in contract
         assert "overwrites the wrong file" in contract
 
     def test_the_stale_cap_list_is_gone(self, contract):

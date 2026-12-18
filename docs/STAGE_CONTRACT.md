@@ -22,14 +22,12 @@ stage did, costs that twice.
 
 ## Your turn budget is real
 
-The runner passes `--max-turns`, and the number it passes is in the prompt it
-gave you. It is derived from what your stage has actually taken —
-`config/stage_caps.json` holds the measurements, `lib/stage_caps.py` the
-arithmetic — so it is roomy, and a stage that meets it has almost always
-stopped making progress rather than run out of room.
-
-**A stage that hits it FAILS and is not resumed**, because a stage that spent
-its budget will spend it again.
+The runner passes `--max-turns`, and your cap is in the prompt it gave you.
+It is derived from what your stage has actually taken — measurements in
+`config/stage_caps.json`, arithmetic in `lib/stage_caps.py` — so it is roomy,
+and a stage that meets it has usually stopped making progress rather than run
+out of room. **A stage that hits it FAILS and is not resumed**, because a
+stage that spent its budget will spend it again.
 
 If you are going to run out, **stop and write what you have** with a clear
 note of what is missing. A stage that lands an honest partial artifact can be
@@ -37,49 +35,30 @@ re-entered. A stage that dies mid-thought at the cap leaves nothing.
 
 ## ONE CALL MEANS ONE COMMAND
 
-A turn is a round trip, not a command. Every tool call you make is one turn
-of the cap and one full re-read of your context — the bill for this pipeline
-is context size times turns, which is why a 36-minute stage costs $18 — so
+A turn is a round trip, not a command. Every tool call is one turn of the cap
+and one full re-read of your context — the bill is context times turns — so
 **put everything you already know you need into one call.**
 
 ```
-# ONE turn
-ls projects/$SLUG/artifacts/ && \
-  .venv/bin/python scripts/resume_state.py --project $SLUG && \
-  head -40 projects/$SLUG/artifacts/scene_plan.json
+# ONE turn, two answers. Two separate calls would be TWO turns.
+ls projects/$SLUG/artifacts/ && echo "=== resume" && \
+  .venv/bin/python scripts/resume_state.py --project $SLUG
 ```
 
-```
-# THREE turns, three context re-reads, for the same three answers
-ls projects/$SLUG/artifacts/
-.venv/bin/python scripts/resume_state.py --project $SLUG
-head -40 projects/$SLUG/artifacts/scene_plan.json
-```
+Measured 2026-12-17: the edit stage took 159 CLI turns at ~76,000 tokens of
+context each, and a double-digit number asked one short question that could
+have travelled with the turn before it.
 
-This is not a style preference. Measured on the 2026-12-17 run: the edit
-stage took 159 CLI turns at about 76,000 tokens of context each, and a
-double-digit number of those turns asked one short question that could have
-travelled with the one before it.
+- Chain reads with `&&`, label them with `echo "=== x"`.
+- A loop goes **in** the call: `for p in a b c; do ...; done` is one turn.
+- **Do not poll.** `sleep 120; ls renders/` buys nothing and is denied.
+- Read a DENIED before trying a variant — the run log names the tool and the
+  command. `curl`, `git push` and writes to shared code are denied on
+  purpose, and a second spelling is a second denied turn.
 
-**The rule, concretely:**
-
-- Chain reads with `&&` and separate their output with `echo "=== label"`.
-  One call can answer six questions.
-- A loop belongs in the call, not in your turns: `for p in a b c; do ... done`
-  is one turn, three calls are three.
-- Do not run a command to find out what to run next when both were knowable.
-  `ls` then `cat` on a path you could have globbed is two turns for one fact.
-- **Do not poll.** `sleep 120; ls renders/` is a turn that buys nothing and
-  it is denied anyway — see *Never wait for a render* below.
-- When a call is DENIED, read the denial before trying a variant. The run log
-  now names the tool and the command of every denial, and the common ones are
-  denied on purpose: `curl`, `git push`, anything that writes shared code. A
-  second spelling of a denied command is a second denied turn.
-
-**Where this does not apply.** Do not batch a command whose argument depends
-on the output of the one before it, and do not batch a write with the read
-that justifies it. Guessing a path to save a turn and then writing to it is
-how a stage overwrites the wrong file.
+**Not when the second command depends on the first**, and never batch a write
+with the read that justifies it: guessing a path to save a turn is how a
+stage overwrites the wrong file.
 
 ## Start here, every time
 
@@ -238,13 +217,11 @@ Not this, ever:
     until ! pgrep -f "some_script.py" >/dev/null; do sleep 20; done
 
 A waiter's own command line is an ordinary process to everybody else's
-`pgrep`. One of these works, which is how it gets written; **two of them
-deadlock**, because each sees the other, neither ever sees an empty result,
-and both wait for ever while the job they were watching has finished. On
-2026-11-15 three such shells were waiting for one test suite. It went green
-and not one of them said so. The night before, two waiting for the same
-repatch hung for forty minutes after it was done. `pgrep` excludes only its
-own process, never the shell that called it.
+`pgrep`, which excludes only its own process and never the shell that called
+it. One of these works, which is how it gets written; **two of them
+deadlock**, because each sees the other and neither ever sees an empty
+result. On 2026-11-15 three such shells waited on one test suite; it went
+green and not one of them said so.
 
 Wait on something that is not a name:
 
