@@ -29,14 +29,48 @@ from __future__ import annotations
 
 from pathlib import Path
 
-#: The house style. Fixed, so illustrations across films read as one hand
-#: rather than as whatever the prompt happened to say that week.
-STYLE_PROMPT = (
-    "nineteenth-century steel engraving, fine parallel hatching and "
-    "cross-hatching, monochrome sepia ink on aged paper, archaeological "
-    "plate illustration, precise draughtsmanship, even lighting, no colour "
-    "wash, visible engraved line texture, plate border"
-)
+#: THE HOUSE STYLE — owner's ruling, 2026-12-17: monochrome or two-tone,
+#: engraving or ink wash, PERIOD-APPROPRIATE, and no text in the image.
+#:
+#: Two styles and not one, because "nineteenth-century steel engraving" was
+#: the whole house style and it is wrong for most of what gets illustrated.
+#: An engraving plate is how the nineteenth century looked at antiquity, so
+#: it suits a ruin, a document or a dig; it is the wrong hand for a scene set
+#: in the Han dynasty or in second-century Arabia, where a brush-and-ink
+#: drawing is the period's own way of drawing. Both are monochrome or
+#: two-tone, both read as made rather than photographed, and that is the part
+#: that is not negotiable.
+STYLES = {
+    "engraving": (
+        "steel engraving, fine parallel hatching and cross-hatching, "
+        "monochrome sepia ink on aged paper, archaeological plate "
+        "illustration, precise draughtsmanship, even lighting, no colour "
+        "wash, visible engraved line texture, plate border"),
+    "ink_wash": (
+        "brush and ink wash drawing, two-tone, grey and black ink on "
+        "unsized paper, confident single-stroke line, large areas of flat "
+        "wash, no colour, visible brush texture, no border"),
+}
+
+#: What a slot gets when it does not say. The engraving is the commoner case
+#: — most of what this channel illustrates is a ruin, a document or a dig.
+DEFAULT_STYLE = "engraving"
+
+#: Kept as a name because scripts/make_illustration.py and the licence record
+#: both reference it, and because one film's illustrations must read as one
+#: hand even when two films do not.
+STYLE_PROMPT = STYLES[DEFAULT_STYLE]
+
+
+def style_prompt(style: str | None = None) -> str:
+    """The house style by name.
+
+    AN UNKNOWN NAME IS THE DEFAULT, NOT AN ERROR. A typo in a slot must not
+    stop a film at the render, and every style here is monochrome or
+    two-tone, so the worst a fallback can do is draw the right thing in the
+    wrong century's hand.
+    """
+    return STYLES.get((style or DEFAULT_STYLE).strip().lower(), STYLE_PROMPT)
 
 #: What it must not be. Photorealism is first because it is the failure that
 #: matters: a photoreal image of an unphotographed scene is a claim that a
@@ -106,6 +140,7 @@ def licence_record(subject: str, model: str, prompt: str,
         "model": model,
         "prompt": prompt,
         "style_prompt": STYLE_PROMPT,
+        "styles_available": sorted(STYLES),
         "negative_prompt": NEGATIVE_PROMPT,
         "seed": seed,
         "subject": subject,
@@ -117,8 +152,22 @@ def licence_record(subject: str, model: str, prompt: str,
     }
 
 
-def full_prompt(subject: str) -> str:
-    return f"{subject}. {STYLE_PROMPT}"
+def full_prompt(subject: str, style: str | None = None,
+                period: str | None = None) -> str:
+    """What is sent to the model: the subject, then the period, then the hand.
+
+    THE PERIOD GOES IN THE PROMPT AND NOT IN THE STYLE. "Period-appropriate"
+    is a property of the SUBJECT — a scene in second-century Arabia is drawn
+    with the dress, tools and architecture of second-century Arabia whichever
+    hand draws it — and folding it into the style name would mean a style per
+    century.
+    """
+    bits = [subject.rstrip(". ")]
+    if period:
+        bits.append(f"{period}, period-appropriate dress, tools and "
+                    f"architecture, nothing later")
+    bits.append(style_prompt(style))
+    return ". ".join(bits)
 
 
 # --------------------------------------------------------------------------

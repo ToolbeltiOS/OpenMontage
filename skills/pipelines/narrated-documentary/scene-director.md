@@ -196,6 +196,21 @@ constrained.
 - **`prompt`** is what the picture is OF, in full, and what generated it. It
   is slot-level and the component never receives it.
 
+**THE HOUSE STYLE IS NOT YOURS TO WRITE.** `lib/illustration_spec.py` appends
+it, and it is monochrome or two-tone — a steel engraving or a brush-and-ink
+wash — with no text anywhere in the image. Your `prompt` says what is in the
+picture and nothing about how it is drawn; a prompt that asks for colour, for
+a photograph or for lettering is asking for the one thing that makes an
+illustration unreadable as an illustration.
+
+**Say the period, though.** Pass it in the slot (`props.period`, e.g.
+*"second-century Nabataea"*) and the prompt carries "period-appropriate dress,
+tools and architecture, nothing later". Period-appropriate is a property of
+the subject, not of the hand: the same century drawn as an engraving and as an
+ink wash is still the same century. Choose the hand with `props.style`,
+`engraving` (the default, and right for a ruin, a document or a dig) or
+`ink_wash` (right where a brush is the period's own way of drawing).
+
 **Why the split.** `subject` used to be the full sentence, and the strip is
 `nowrap` with an ellipsis at 20px — so a delivered frame read
 `ILLUSTRATION — A VERY LARGE WOODEN VESSEL UNDER CONSTRUCTION ON DRY LAND,
@@ -214,14 +229,39 @@ making a claim about what something looked like:
    refuses a slot tagged `evidence` or `stills_of_record` outright. If the
    narration says *this is what it looked like*, an illustration is a lie
    with a label on it.
-2. **Not a person who existed.** A face nobody recorded is a fabrication of a
-   real individual.
+2. **Not a likeness, and never evidence of a face.** A real historical person
+   MAY be depicted — as a clearly labelled artist's impression, which is what
+   the `ILLUSTRATION — <subject>` strip says for the whole hold, and which is
+   what every nineteenth-century history book did on its frontispiece.
+   Revised by the owner, 2026-12-17, because the old blanket refusal meant a
+   film about Kaspar Hauser or Dag Hammarskjöld could show everything except
+   the person it was about.
+
+   What is still refused is the thing the old rule was reaching for:
+
+   - **Never as a likeness claim.** The subject label says what the scene is
+     — *A traveller before the Khazneh*, *Shapira offering the strips* — and
+     never *This is what he looked like*. If the narration asserts an
+     appearance, no picture of yours may answer it.
+   - **Never as evidence.** Refusal 1 already forbids an `evidence` or
+     `stills_of_record` slot, and a face is the sharpest case of it: a drawn
+     portrait placed where the film is arguing from the record is the film
+     inventing a witness.
+   - **Never where a real portrait exists.** Refusal 3. Hammarskjöld was
+     photographed thousands of times; an illustration of him is a drawing
+     standing in for a photograph that is one search away.
 3. **Not a substitute for a still you could have sourced.** Ask the asset
    director first. An illustration is for a slot the archive *cannot* fill,
    not one that is harder to fill.
 
-**The owner approves every one, and nothing else lets it through.** The script
-gate shows each illustration and the owner approves it there.
+**The owner approves every one, and nothing else lets it through.** Not at the
+script gate — that sentence was stale from the week the illustration gate was
+built. There is a GATE OF ITS OWN, `scripts/illustration_gate.py`, which runs
+after the edit stage (so the pictures exist) and before the render (so a
+refusal still costs nothing), posts each picture with its subject, and NEVER
+BLOCKS: silence for its whole window falls every unapproved picture back,
+because a film that waits for an answer nobody is awake to give is a film that
+misses Monday.
 `build_render_props.py` calls `demote_unapproved()` on every render: an
 illustration cut whose subject is not in `approved.json` falls back to
 `annotated_still` if the slot has a path and `text_card` if it does not, with
@@ -236,11 +276,37 @@ approved fails. This is the third guard of its kind in this project — a
 read, and three illustrations approved at the gate that appeared in no cut —
 so it is checked on the render and not on your plan.
 
-**Budget.** Generation is capped at 600 images a month across the whole
-pipeline (`lib/pixazo_quota.py`, 80% of a 750 free tier), and the cap is
-per-film as well. Two or three illustrations in a twenty-minute film is the
-shape to aim for; a film carried by drawings is a different kind of film and
-not this one.
+**Budget, and the routing that spends it.** Generation is capped at 600
+images a month across the whole pipeline (`lib/pixazo_quota.py`, 80% of a 750
+free tier) and at **20 per film** (`lib/illustration_routing.PER_FILM_CAP`).
+
+Twenty, not the two or three this said until 2026-12-17, and the change is a
+ruling rather than a loosening. **An unfilled sourced slot now becomes an
+illustration rather than an authored card.** A `still` slot says what picture
+the film needs; when the assets stage comes back with nothing freely licensed
+— or when the backlog already rates the topic's imagery Fair or Poor, which
+is the Hammarskjöld case — the honest options used to be a text card or a
+still of something else. Run #1 came back with a third of its slots as text
+cards and schematics, which is a slideshow with narration over it.
+
+`lib/illustration_routing.py` does this mechanically, so you do not choose
+which twenty:
+
+1. **Hero moments first.** A text card on the one shot an act is built
+   around is the film apologising.
+2. **Then time on screen.** Nine seconds of a text card is nine seconds of
+   reading; two seconds is a beat.
+3. **Then carries-the-sentence.** A slot with a `claim_id` or `claim_refs` is
+   a picture the narration is pointing at, and a card can only describe it.
+
+Candidates beyond twenty get the authored card they would have had anyway,
+and the routing records that the cap bit, so nobody later has to guess
+whether a card is on screen because the archive was empty or because the
+budget ran out. **An `evidence` or `stills_of_record` slot is never a
+candidate at any priority** — refusal 1 is asked before the order is.
+
+A film carried by drawings is still a different kind of film and not this
+one: twenty of roughly 150 slots is about an eighth of the picture.
 
 **It counts as a graphic in the mix**, not as a still, because it moves: the
 component takes a parallax push like any authored scene. It does not relieve

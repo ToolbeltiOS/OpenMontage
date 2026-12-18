@@ -167,11 +167,24 @@ class TestThePlannerIsToldAboutIt:
             "which is the only reason the split is believable")
 
     def test_it_states_the_three_refusals(self):
-        """What an illustration may NOT be is the whole safety of the class."""
+        """What an illustration may NOT be is the whole safety of the class.
+
+        REFUSAL 2 CHANGED ON 2026-12-17 and the old wording is asserted
+        GONE, not merely unasserted. It said "not a person who existed",
+        which meant a film about Kaspar Hauser could show everything except
+        the person it was about. A real person may now be drawn as a clearly
+        labelled artist's impression — never as a likeness claim, never as
+        evidence, and never where a real portrait exists.
+        """
         text = SCENE_DIRECTOR.read_text().lower()
         assert "not evidence" in text
         assert "stills_of_record" in text
-        assert "not a person who existed" in text
+        assert "not a person who existed" not in text
+        assert "artist's impression" in text
+        assert "never as a likeness claim" in text
+        assert "never as evidence" in text
+        assert "never where a real portrait exists" in text
+        assert "not a substitute for a still you could have sourced" in text
 
     def test_it_names_the_approval_and_the_demotion(self):
         text = SCENE_DIRECTOR.read_text()

@@ -1895,6 +1895,23 @@ Subject:   $TOPIC
 Brief:     $BRIEF  (take the first brief — the angle, the recurring words
            and the source titles are the starting point, not the answer)
 
+IF THE BRIEF CARRIES A \`backlog_pack\`, SEED YOURSELF FROM IT. The topic came
+from the curated backlog rather than from the Shorts ledger, and the pack
+holds two things worth starting from: \`whats_disputed\`, one paragraph naming
+the open question, and \`sources\`, a handful of URLs somebody has read.
+
+They are STARTING POINTS AND NOTHING MORE. Fetch every one of them yourself.
+Every claim you put in the brief is fetched, read and given its own
+\`source_url\` exactly as it would be for any other subject — a line copied out
+of \`whats_disputed\` with the pack cited as its source is not a sourced claim,
+it is a claim about the pack. Go past those sources; they are the floor of
+the research, not its ceiling. The angle gate judges what you write with no
+knowledge of where the topic came from.
+
+The pack also carries \`imagery\` and \`risk\`. Read them. They are the
+reasons this topic was ranked where it was, and a brief that contradicts
+them without saying so is a brief that has not checked.
+
 Validate it against schemas/artifacts/research_brief.schema.json.
 
 EVERY DATA POINT NEEDS AN EXPLICIT \`id\` AND A \`source_url\`. The script
@@ -2490,10 +2507,41 @@ the file, and a word carrying a ruling somebody made by hand is settled.
 
 Write the checkpoint and STOP. Do not build the edit."
 
+# ── 3c. which unfilled slots become pictures — A RUNNER STEP ──────────────
+#
+# BETWEEN THE TWO STAGES ON PURPOSE. "Unfilled" is not knowable until the
+# assets stage has been looking, and it has to be settled before the edit
+# stage authors a text card over the top of it.
+#
+# The decision is arithmetic — unfilled, sourced, not an evidence slot, then
+# hero / time on screen / carries-the-sentence, then the first twenty — and a
+# model asked to do it spends turns re-deriving a sort order. The lexicon
+# lesson, a third time. See lib/illustration_routing.py.
+#
+# NEVER FATAL. No routing means every unfilled slot gets the authored card it
+# would have got before this existed, which is what every film up to run #7
+# shipped with.
+if [[ "$SMOKE" != "1" && "$DRY_RUN" != "1" ]]; then
+  say "routing the unfilled slots (illustration or authored card)"
+  runner_step route_illustrations nonfatal \
+    "$PY" "$REPO/scripts/route_illustrations.py" --project "$SLUG" \
+    || say "         every unfilled slot falls back to an authored card"
+  say "$(grep -E '^candidates ' "$LOGDIR/route_illustrations.log" | tail -1)"
+fi
+
 pipeline_stage edit "$TURNS_EDIT" edit-director.md \
 "Produce projects/$SLUG/artifacts/edit_decisions.json, the Remotion props at
 artifacts/render_props.json, and the finished audio mix at
 renders/mix_final.wav with its renders/mix_report.json.
+
+WHICH UNFILLED SLOTS BECOME PICTURES IS ALREADY DECIDED. The runner wrote
+projects/$SLUG/artifacts/illustration_routing.json just before you started: an
+`illustration` list and an `authored_card` list, by slot id. Honour it. A slot
+in `illustration` gets an illustration cut — subject, prompt, and the house
+style that lib/illustration_spec.py appends — and a slot in `authored_card`
+gets the card. Do not re-derive the order and do not move a slot between the
+lists; the routing is arithmetic over the cap, and its `why_chosen` says what
+each one was chosen for.
 
 lib/build_render_props.py turns edit_decisions into the props Remotion
 renders; lib/verify_rhythm.py says whether the edit has a rhythm or only an

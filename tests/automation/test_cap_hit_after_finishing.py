@@ -448,22 +448,33 @@ class TestTheCapsReMeasuredFromRunFive:
         assert entry["killed_at_turns"] == 56
         assert derived()["scene_plan"]["turns"] == 112
 
-    def test_edits_only_finished_run_is_the_one_in_the_record(self, record):
-        """132 against a cap of 162 — in the old table all along, and missed
-        by the first version of the record, which took the 82 it was killed
-        at for the maximum."""
+    def test_both_of_edits_finished_runs_are_in_the_record(self, record):
+        """132 against a cap of 162 was in the old table all along and was
+        missed by the first version of the record, which took the 82 it was
+        killed at for the maximum. The 2026-12-17 rehearsal then completed
+        the stage at 159, which is the measurement now."""
         entry = record["stages"]["edit"]
-        assert entry["turns_measured"] == 132
-        assert "132" in entry["turns_source"]
-        assert derived()["edit"]["turns"] == 264
+        assert entry["turns_measured"] == 159
+        assert "132" in entry["turns_source"]      # still on the record
+        assert "159" in entry["turns_source"]
+        assert derived()["edit"]["turns"] == 318
 
-    def test_assets_is_still_the_stage_with_no_turn_figure(self, record):
-        """It has never hit a TURN cap — it hits the wall — and three of its
-        records are 0 bytes. The honest answer is still that there is no
-        number, and the record says so instead of inventing one."""
+    def test_assets_finally_has_a_turn_figure(self, record):
+        """FOR THREE RUNS IT HAD NONE and the record said so rather than
+        inventing one: three 0-byte result records, and two more that said
+        num_turns 1 and 7 because the stage had resumed after a usage limit
+        and the record describes only the last invocation. The 2026-12-17
+        rehearsal completed it in one invocation at 43 CLI turns.
+
+        2 x 43 is 86, BELOW the 90 it was carrying, so the cap does not
+        move: a cap is not lowered on one sample from the stage that has
+        died more often than any other."""
         entry = record["stages"]["assets"]
-        assert entry["unmeasured"] is True
-        assert entry["turns_measured"] is None
+        assert entry.get("unmeasured") is None
+        assert entry["turns_measured"] == 43
+        assert "FIRST TIME" in entry["turns_source"]
+        assert entry["previous_cap"]["turns"] == 90
+        assert derived()["assets"]["turns"] == 90
 
     def test_a_cap_raised_to_make_a_run_pass_still_measures_nothing(self,
                                                                    flat):

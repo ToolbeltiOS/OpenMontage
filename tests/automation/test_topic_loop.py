@@ -52,8 +52,8 @@ HELPERS, LOOP = extract()
 
 
 def rehearse(tmp_path: Path, briefs: list[str], codes: list[int],
-             max_topics: str = "", blacklist: list[str] | None = None
-             ) -> subprocess.CompletedProcess:
+             max_topics: str = "", blacklist: list[str] | None = None,
+             step_rc: int = 0) -> subprocess.CompletedProcess:
     """Run the real loop with a scripted sequence of gate exit codes."""
     repo = tmp_path / "repo"
     (repo / "artifacts").mkdir(parents=True)
@@ -97,6 +97,12 @@ say()    {{ printf 'SAY %s\\n' "$*"; }}
 notify() {{ printf 'NOTIFY %s\\n' "$*"; }}
 fail()   {{ printf 'FAIL %s | %s\\n' "$1" "$2"; exit 9; }}
 pipeline_stage() {{ printf 'STAGE %s for %s\\n' "$1" "$SLUG"; }}
+# THE RUNNER STEPS ARE STUBBED TOO. The loop now contains one — check_urls —
+# and a helper this harness does not define is a "command not found" that
+# every caller reads as a failure. That is how fourteen tests in
+# test_the_watchdog_is_not_a_hazard.py once timed out at 300s each: the
+# slice was of a function whose helpers were not in the slice.
+runner_step() {{ printf 'STEP %s\\n' "$1"; return {step_rc}; }}
 
 {HELPERS.replace('MAX_TOPICS_PER_RUN=3', max_topics or 'MAX_TOPICS_PER_RUN=3')}
 
@@ -185,6 +191,17 @@ class TestItStopsRatherThanRunningForEver:
         assert stages == ["alpha-thing"], done.stdout
         black = tmp_path / "repo" / "artifacts" / "topic_blacklist.txt"
         assert not black.exists(), "exit 1 must not blacklist the topic"
+
+    def test_the_url_check_runs_inside_the_loop_and_is_not_fatal(self,
+                                                                 tmp_path):
+        """check_urls became a runner step on 2026-12-17 and sits between
+        the research stage and the angle gate. A DEAD LINK MUST NOT STOP THE
+        FILM: the fix is a different source, which is a judgement."""
+        done = rehearse(tmp_path, ["Alpha Thing"], codes=[0], step_rc=1)
+        assert done.returncode == 0, done.stdout
+        assert "STEP check_urls" in done.stdout
+        assert "source URLs that do not resolve" in done.stdout
+        assert "CHOSE alpha-thing" in done.stdout
 
     def test_a_first_topic_that_passes_runs_once(self, tmp_path):
         done = rehearse(tmp_path, ["Alpha Thing", "Beta Thing"], codes=[0])

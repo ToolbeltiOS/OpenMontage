@@ -155,6 +155,16 @@ class TestTheComposeStageHasNoModel:
                 f"hours and three attempts were lost once.")
 
 
+def _derived_caps() -> dict[str, int]:
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+    import stage_caps
+
+    return {stage: caps["turns"] for stage, caps in stage_caps.derive().items()
+            if stage != "notes"}
+
+
 class TestEveryModelStageIsCapped:
     #: The owner's caps. research/proposal/script replaced a single
     #: `script: 60` on 2026-11-11, after the rehearsal that measured where
@@ -165,8 +175,12 @@ class TestEveryModelStageIsCapped:
     # and 61 SDK turns on a real 158-scene film, each plus a third. The
     # derivation lives beside the caps in run_weekly.sh and is asserted by
     # tests/automation/test_cap_hit_after_finishing.py.
-    CAPS = {"research": 136, "proposal": 60, "script": 172,
-            "scene_plan": 112, "assets": 90, "edit": 264}
+    # DERIVED, NOT WRITTEN, since 2026-12-17. A literal here is a second
+    # reader of config/stage_caps.json and has to be edited in step with the
+    # first; it was, five times, and on the sixth the suite went red while
+    # the runner was correct. The caps themselves are asserted against the
+    # measurement record in tests/automation/test_caps_are_measured.py.
+    CAPS = _derived_caps()
 
     @pytest.mark.parametrize("stage,cap", sorted(CAPS.items()))
     def test_the_cap_is_defined(self, runner, stage, cap):

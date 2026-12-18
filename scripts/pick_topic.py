@@ -10,9 +10,15 @@ slots came back as text cards and schematics because the archive had nothing.
 
 So this asks them in order and refuses to skip the second.
 
-    1. WHAT PERFORMS. The Shorts ledger is 500 posts of measured audience
-       response across the channel's whole niche. A cluster of Shorts that
-       did well is an audience that showed up for that subject.
+    1. WHAT PERFORMS. Asked of the CURATED BACKLOG first and of the Shorts
+       ledger only when the backlog has nothing left — owner's ruling,
+       2026-12-17. The ledger is 500 posts of measured audience response and
+       it is the only evidence this channel has about what people turn up
+       for, but it is evidence about SHORTS, and it cannot tell a subject
+       with one disputed thread from a subject with ten. Every topic in
+       state/backlog.json was scored by hand on hidden angle, source depth,
+       low coverage and free imagery, and is taken in rank order. See
+       lib/backlog.py.
 
     2. IS IT A THING. Clustering by capitalised phrase produces topics and it
        also produces "Million Years", "Found", "Pond" and "Build". Neither
@@ -450,8 +456,75 @@ def angle_of(candidate: dict[str, Any]) -> dict[str, Any]:
     return angle
 
 
+def write_backlog_brief(brief: dict[str, Any], out_dir: Path) -> Path:
+    """One readable brief for a topic that came from the curated backlog.
+
+    A SEPARATE WRITER, not a branch in the other one. The Shorts brief is
+    built around median views across a cluster, and there is no honest value
+    for that here: a backlog topic was chosen because of what is DISPUTED
+    about it, not because an audience already watched something about it.
+    Writing a 0 into that sentence would read as a subject nobody wanted.
+    """
+    pack = brief["backlog_pack"]
+    scores = pack.get("scores") or {}
+    imagery = pack.get("imagery") or {}
+    coverage = pack.get("youtube_coverage") or {}
+    lines = [
+        f"# Brief — {brief['entity']}",
+        "",
+        f"**From the curated backlog, rank {brief.get('rank')}** "
+        f"({brief.get('category') or 'uncategorised'}). Scored "
+        f"{scores.get('total')} — hidden angle {scores.get('hidden_angle')}, "
+        f"source depth {scores.get('source_depth')}, low coverage "
+        f"{scores.get('low_coverage')}, free imagery "
+        f"{scores.get('free_imagery')}.",
+        "",
+        "## What is disputed",
+        "",
+        pack.get("whats_disputed") or "(nothing recorded)",
+        "",
+        "*A STARTING POINT, NOT A FINDING.* Every claim above is fetched,",
+        "read and sourced again in the research stage, and the angle gate",
+        "judges the result exactly as it judges a Shorts-derived topic.",
+        "",
+        "## Sources to start from",
+        "",
+    ]
+    for source in pack.get("sources") or []:
+        lines.append(f"- {source.get('title', 'untitled')}  \n  "
+                     f"{source.get('url', '')}")
+    lines += ["", "## Pictures", "",
+              f"**{imagery.get('rating') or 'unrated'}.** "
+              f"{imagery.get('notes') or ''}", ""]
+    if thin := brief.get("thin_imagery"):
+        lines += [
+            "Rated Fair or Poor, so a sourced slot with no usable free "
+            "picture is routed to the ILLUSTRATION class rather than to an "
+            "authored card — see the scene director. The film gets pictures "
+            "instead of text.", ""]
+    lines += ["## What the channel already has", "",
+              f"**{coverage.get('level') or 'unknown'}.** "
+              f"{coverage.get('notes') or ''}", ""]
+    for video in coverage.get("videos") or []:
+        lines.append(f"- {video.get('title', '')}  \n  "
+                     f"{video.get('url', '')}")
+    if pack.get("risk"):
+        lines += ["", "## The risk", "", pack["risk"], ""]
+    lines += ["", "## Title candidates", ""]
+    lines += [f"{n}. {title}"
+              for n, title in enumerate(brief["title_candidates"], 1)]
+    lines.append("")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dest = (out_dir
+            / f"brief_{re.sub(r'[^a-z0-9]+', '_', brief['entity'].lower())}.md")
+    dest.write_text("\n".join(lines))
+    return dest
+
+
 def write_brief(brief: dict[str, Any], out_dir: Path) -> Path:
     """One readable brief, for a human to choose from."""
+    if brief.get("source") == "backlog":
+        return write_backlog_brief(brief, out_dir)
     entity = brief["entity"]
     angle = brief["angle"]
     constraint = angle.get("constraint")
@@ -573,6 +646,12 @@ def main() -> int:
                     help="how many sub-entities to take out of a container")
     ap.add_argument("--skip-depth", action="store_true",
                     help="rank only; do not count assets")
+    ap.add_argument("--backlog", default=None,
+                    help="read the curated backlog from this file instead "
+                         "of from the shared state directory")
+    ap.add_argument("--no-backlog", action="store_true",
+                    help="ignore the curated backlog and rank the Shorts "
+                         "ledger, which is what this did before 2026-12-17")
     ap.add_argument("--skip-youtube", action="store_true",
                     help="do not ask the channel what it has already "
                          "published (offline runs and tests)")
@@ -582,13 +661,6 @@ def main() -> int:
     # from its one location rather than from a path this script guessed.
     published = Path(args.published) if args.published else None
     blacklist = Path(args.blacklist) if args.blacklist else ROOT / "artifacts" / "topic_blacklist.txt"
-
-    ledger = (json.loads(Path(args.ledger_json).read_text())
-              if args.ledger_json else read_ledger())
-    print(f"ledger: {len(ledger)} Shorts")
-
-    clusters = cluster(ledger)
-    print(f"clusters: {len(clusters)} entities named by two or more")
 
     import shared_state
     from already_covered import (channel_films, covered_subjects,
@@ -639,7 +711,96 @@ def main() -> int:
                   "being honoured; this run is not covered by the "
                   "channel-side check")
 
-    fresh, excluded = [], []
+    # ── THE CURATED BACKLOG COMES FIRST ──────────────────────────────────
+    #
+    # Owner's ruling, 2026-12-17. The Shorts ledger is the FALLBACK and only
+    # when the backlog has nothing eligible left. The four defences built
+    # above — the published ledger, projects/<slug> in any worktree, the
+    # channel's own long-form uploads, the blacklist — run over a backlog
+    # pick exactly as they run over a cluster. See lib/backlog.py, and see
+    # lib/already_covered.py for the week that was lost to one code path
+    # looking like it could not matter.
+    #
+    # THE LEDGER IS NOT READ AT ALL ON A BACKLOG RUN. It is an SSH read of a
+    # file on the droplet, and a Friday night should not depend on it when
+    # the answer is already on disk.
+    import backlog as backlog_lib
+
+    excluded: list[dict[str, Any]] = []
+    briefs: list[dict[str, Any]] = []
+    source = "backlog"
+    ledger: list[dict[str, Any]] = []
+    if args.no_backlog:
+        print("backlog: ignored (--no-backlog)")
+        pack = {"topics": []}
+    else:
+        pack = backlog_lib.read_backlog(
+            Path(args.backlog) if args.backlog else None)
+        if pack.get("missing"):
+            print(f"backlog: no file at {pack['missing']}")
+        else:
+            print(f"backlog: {len(pack.get('topics') or [])} topics from "
+                  f"{backlog_lib.backlog_path() if not args.backlog else args.backlog}")
+
+    takeable, passed_over = backlog_lib.eligible(
+        pack, why_ineligible, made=done, banned=banned, projects=projects,
+        covered=covered, made_slugs=done_slugs)
+    for row in passed_over:
+        print(f"   pass: #{row['rank']} {str(row['entity'])[:34]:34s} "
+              f"{row['why'][:64]}")
+        excluded.append({"entity": row["entity"], "why": row["why"],
+                         "from": "backlog", "rank": row["rank"]})
+    if takeable:
+        briefs = []
+        for topic in takeable[:args.top]:
+            brief = backlog_lib.as_brief(topic)
+            brief["thin_imagery"] = backlog_lib.thin_imagery(brief)
+            brief["title_candidates"] = [
+                shape.format(entity=brief["entity"]) for shape in TITLE_SHAPES]
+            briefs.append(brief)
+        print(f"backlog: taking {len(briefs)} in rank order — "
+              + ", ".join(f"#{b['rank']} {b['entity']}" for b in briefs))
+        if len(briefs) < args.top:
+            # NOT topped up from the ledger. A run that mixed the two would
+            # carry a median-views figure that means something beside one
+            # that does not, and no later reader could tell which film came
+            # from which. Said loudly instead, because three briefs exist so
+            # that the angle gate can reject one and the film still happens.
+            print(f"   WARNING: only {len(briefs)} of {args.top} briefs. The "
+                  f"angle gate can reject {len(briefs) - 1} of them before "
+                  f"this run has no film.")
+
+    if not briefs:
+        source = "shorts_ledger"
+        print("backlog: nothing eligible — falling back to the Shorts ledger")
+        briefs = _from_the_shorts_ledger(args, done, banned, done_slugs,
+                                         projects, covered, excluded)
+        ledger = _LEDGER_READ.get("rows") or []
+
+    return _finish(args, briefs, excluded, source, ledger, shared_state,
+                   published, projects, youtube_check, done,
+                   fresh_count=_LEDGER_READ.get("fresh"))
+
+
+#: Where _from_the_shorts_ledger leaves the rows it read, so that _finish can
+#: report `ledger_size` without reading the droplet twice.
+_LEDGER_READ: dict[str, Any] = {}
+
+
+def _from_the_shorts_ledger(args, done, banned, done_slugs, projects,
+                            covered, excluded) -> list[dict[str, Any]]:
+    """What this script did before the backlog existed, unchanged."""
+    from already_covered import why_ineligible
+
+    ledger = (json.loads(Path(args.ledger_json).read_text())
+              if args.ledger_json else read_ledger())
+    _LEDGER_READ["rows"] = ledger
+    print(f"ledger: {len(ledger)} Shorts")
+
+    clusters = cluster(ledger)
+    print(f"clusters: {len(clusters)} entities named by two or more")
+
+    fresh = []
     for candidate in clusters:
         reason = why_ineligible(candidate["entity"], made=done, banned=banned,
                                 projects=projects, covered=covered,
@@ -648,6 +809,7 @@ def main() -> int:
             fresh.append(candidate)
         else:
             excluded.append({"entity": candidate["entity"], "why": reason})
+    _LEDGER_READ["fresh"] = len(fresh)
     print(f"after skipping {len(excluded)} already made, blacklisted, "
           f"already a project or already on the channel: {len(fresh)}")
     for row in excluded[:12]:
@@ -752,6 +914,15 @@ def main() -> int:
                 })
             if len(briefs) >= args.top:
                 break
+    return briefs
+
+
+def _finish(args, briefs, excluded, source, ledger, shared_state, published,
+            projects, youtube_check, done, fresh_count=None) -> int:
+    """Everything that happens once the briefs exist, whichever source made
+    them: the collision tripwire, the output file, the pick history and the
+    readable briefs."""
+    from already_covered import slug_of
 
     # A FRESH RUN MUST NEVER ENTER A PROJECT DIRECTORY THAT ALREADY EXISTS.
     # Stage reuse reads whatever checkpoints it finds there, so a colliding
@@ -778,8 +949,13 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "generated": datetime.now(timezone.utc).isoformat(),
+        # WHICH SOURCE CHOSE THIS. A backlog brief and a Shorts-ledger brief
+        # are different objects — one carries a median-views figure that
+        # means something and one does not — and every later reader, the
+        # research stage included, branches on this.
+        "source": source,
         "ledger_size": len(ledger),
-        "clusters_considered": len(fresh),
+        "clusters_considered": fresh_count,
         "min_assets_per_entity": MIN_ASSETS_PER_ENTITY,
         "entities_checked": ENTITIES_CHECKED,
         # What the exclusions were, and whether the channel-side check ran.
@@ -798,8 +974,6 @@ def main() -> int:
     # diagnosed, and the answer had to be reconstructed from a stale
     # topic_briefs.json that the next run would have overwritten.
     if briefs:
-        from already_covered import slug_of
-
         try:
             shared_state.record_pick(
                 briefs[0]["entity"], slug_of(briefs[0]["entity"]),
@@ -814,6 +988,7 @@ def main() -> int:
                 runners_up=[b["entity"] for b in briefs[1:]],
                 youtube_check_ok=bool(youtube_check.get("ok")),
                 ledger_films=len(shared_state.published_films(published)))
+            print(f"   pick recorded ({source})")
         except Exception as error:
             # A history that cannot be written must not stop a film.
             print(f"   (pick history not recorded: {str(error)[:120]})")
