@@ -214,14 +214,22 @@ class TestItIsNamedWhereTheStageWillSeeIt:
                          "narrated-documentary" /
                          "research-director.md").read_text().split())
 
-    def test_the_research_director_names_the_command(self):
-        assert "scripts/check_urls.py --project <slug>" in self.director
+    def test_the_research_director_does_NOT_name_the_command(self):
+        """IT BECAME A RUNNER STEP on 2026-12-17 — the lexicon lesson a
+        second time. A step the runner runs AND the stage is told to run is
+        the work twice and the denial anyway."""
+        assert "scripts/check_urls.py --project <slug>" not in self.director
+        assert "The runner resolves every `source_url` itself" in self.director
+        assert "you do not run" in self.director.lower()
 
-    def test_it_is_in_the_quality_gate(self):
-        assert "Every `source_url` resolves" in self.director
+    def test_it_is_in_the_quality_gate_as_the_harder_question(self):
+        """What a checker cannot do: a URL that answers 200 and is still not
+        a source — a parked domain, a paywall stub, a search result."""
+        assert "a URL you read, not one you found" in self.director
+        assert "not the same question" in self.director
 
     def test_it_says_not_to_use_curl_and_why(self):
-        assert "Do not check them with the shell" in self.director
+        assert "do not check them with the shell" in self.director.lower()
         assert "allow-listed arbitrary fetch" in self.director
 
     def test_curl_is_not_on_the_allow_list(self):
