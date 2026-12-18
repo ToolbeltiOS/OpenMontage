@@ -14,22 +14,35 @@ OVER their cap —
 stalled for nineteen days behind a script stage that was converging when the
 wall cap took it.
 
-THE RULE, from the owner, 2026-12-17:
+THE RULE, from the owner, 2026-12-17 and revised the same day:
 
-    turns   2 x the largest turn count measured
-    wall    1.5 x the longest completed run
+    turns   2 x the largest CLI turn count measured
+    wall    2 x the longest COMPLETED run, never below the cap already in
+            force, UNTIL the stage has three completed samples — then
+            1.5 x the largest of those, with no floor
 
-with two refinements this module makes explicit, because a naive reading of
-the rule makes some caps SMALLER than runs that have already happened:
+The two phases are the point. One or two samples cannot tell a slow stage
+from a stuck one, so the provisional cap is generous and only ever rises;
+three samples can, so the settled cap is tight and is allowed to fall. The
+floor is what stops a cap ratcheting DOWN on a single short run, which is how
+a runaway stop turns back into a budget.
+
+TWO THINGS THIS MODULE MAKES EXPLICIT, because they are not in the sentence:
 
     * a run killed AT the turn cap counts as at-least-that-many turns, so the
       doubling is applied to a floor rather than to a number that was never
       reached freely;
-    * a wall cap is never set below the longest run that was killed at a wall
-      cap. The 2026-12-16 assets stage was killed twice at 60 minutes while
-      its longest COMPLETED run was 21m31s; 1.5 x 21.5 is 33, and a 33-minute
-      cap on a stage that has twice wanted more than 60 is the budget this
-      rule exists to abolish.
+    * the floor is applied to TURN caps as well, which the owner stated only
+      for walls. The assets stage was measured for the first time on
+      2026-12-17 at 43 CLI turns, and 2 x 43 = 86 would have LOWERED its
+      carried-forward cap of 90 on the strength of one sample from the stage
+      that has died more often than any other.
+
+WHAT THE OLD KILLED-AT-WALL FLOOR BECAME. It said a wall cap is never below
+1.5 x the longest run killed at a wall cap. The new floor subsumes it: a
+stage can only be killed AT its cap, so the cap in force is already that
+figure. `killed_at_wall_min` stays in the record as evidence and is no longer
+an input to the arithmetic.
 
 `config/stage_caps.json` holds the measurements and where each came from.
 This holds only the arithmetic, so a figure can never be changed without the
@@ -48,44 +61,65 @@ RECORD = ROOT / "config" / "stage_caps.json"
 #: The multipliers. Named rather than inlined so a test can assert the shell
 #: defaults were produced by THESE and not by somebody's judgement.
 TURNS_FACTOR = 2.0
-WALL_FACTOR = 1.5
+
+#: A wall cap before and after the stage has enough samples to be trusted.
+WALL_FACTOR_PROVISIONAL = 2.0
+WALL_FACTOR_SETTLED = 1.5
+
+#: How many COMPLETED runs it takes to move a stage onto the settled factor.
+SAMPLES_FOR_CONFIDENCE = 3
 
 #: Wall caps are rounded up to the next multiple of this, in minutes. A cap
 #: of 32.7 minutes reads like a measurement; it is a stop.
 WALL_STEP = 5
-
-#: What a stage with no measurement at all gets: the cap it already had,
-#: carried forward and flagged. Inventing a number for an unmeasured stage
-#: and calling it derived would be the same lie the old caps told.
-CARRIED_FORWARD = {"assets": {"turns": 90, "wall_min": 0},
-                   "notes": {"turns": 15, "wall_min": 0}}
 
 
 def record(path: Path | None = None) -> dict[str, Any]:
     return json.loads((path or RECORD).read_text())
 
 
+def _round_up(minutes: float) -> int:
+    return int(math.ceil(minutes / WALL_STEP) * WALL_STEP)
+
+
+def samples(measured: dict[str, Any]) -> list[float]:
+    """The COMPLETED wall samples, in minutes, largest last."""
+    return sorted(float(s["minutes"])
+                  for s in measured.get("wall_samples_min") or [])
+
+
+def wall_for(measured: dict[str, Any]) -> dict[str, Any]:
+    """One stage's wall cap, and which phase of the rule produced it."""
+    got = samples(measured)
+    floor = int((measured.get("previous_cap") or {}).get("wall_min") or 0)
+    if not got:
+        return {"wall_min": floor, "phase": "carried forward — no sample",
+                "samples": 0}
+    if len(got) >= SAMPLES_FOR_CONFIDENCE:
+        # Settled: three runs is enough to be held to what they took, and
+        # the floor is deliberately NOT applied — this is the one place the
+        # rule is allowed to tighten a cap.
+        return {"wall_min": _round_up(got[-1] * WALL_FACTOR_SETTLED),
+                "phase": f"settled, {WALL_FACTOR_SETTLED}x of {got[-1]}m",
+                "samples": len(got)}
+    provisional = _round_up(got[-1] * WALL_FACTOR_PROVISIONAL)
+    return {"wall_min": max(provisional, floor),
+            "phase": (f"provisional, {WALL_FACTOR_PROVISIONAL}x of {got[-1]}m"
+                      + (f" floored at the {floor}m already in force"
+                         if floor > provisional else "")),
+            "samples": len(got)}
+
+
 def derive_one(stage: str, measured: dict[str, Any]) -> dict[str, int]:
     """The cap for one stage, from its own measurement."""
-    turns_measured = measured.get("turns_measured")
-    killed_at_turns = measured.get("killed_at_turns")
-    floor = max(x for x in (turns_measured, killed_at_turns, 0)
-                if x is not None)
-    if floor:
-        turns = int(math.ceil(floor * TURNS_FACTOR))
-    else:
-        turns = CARRIED_FORWARD.get(stage, {}).get("turns", 0)
-
-    wall_measured = measured.get("wall_measured_min")
-    if wall_measured:
-        wall = math.ceil(wall_measured * WALL_FACTOR / WALL_STEP) * WALL_STEP
-    else:
-        wall = CARRIED_FORWARD.get(stage, {}).get("wall_min", 0)
-    # Never below a wall a stage has already been killed at.
-    killed_at_wall = measured.get("killed_at_wall_min") or 0
-    wall = max(wall, int(math.ceil(killed_at_wall * WALL_FACTOR / WALL_STEP)
-                         * WALL_STEP) if killed_at_wall else 0)
-    return {"turns": int(turns), "wall_min": int(wall)}
+    previous = measured.get("previous_cap") or {}
+    turns_floor = max(x for x in (measured.get("turns_measured"),
+                                  measured.get("killed_at_turns"), 0)
+                      if x is not None)
+    turns = int(math.ceil(turns_floor * TURNS_FACTOR)) if turns_floor else 0
+    # Never below the cap already in force — see the module docstring.
+    turns = max(turns, int(previous.get("turns") or 0))
+    return {"turns": turns, "wall_min": int(wall_for(measured)["wall_min"])}
 
 
 def derive(path: Path | None = None) -> dict[str, dict[str, int]]:
@@ -107,21 +141,20 @@ def shell(path: Path | None = None) -> str:
 def table(path: Path | None = None) -> str:
     """What each cap is, and what it was derived from."""
     data = record(path)
-    rows = ["stage        turns  wall  derived from"]
+    rows = [f"{'stage':<12} {'turns':>5} {'wall':>5}  derived from"]
     for stage, measured in data["stages"].items():
         caps = derive_one(stage, measured)
         basis = []
         if measured.get("turns_measured") is not None:
-            basis.append(f"{measured['turns_measured']} turns measured")
+            basis.append(f"{measured['turns_measured']} turns measured"
+                         + (" (converted)" if measured.get("turns_converted")
+                            else ""))
         if measured.get("killed_at_turns"):
             basis.append(f"killed at {measured['killed_at_turns']} turns")
-        if measured.get("wall_measured_min"):
-            basis.append(f"{measured['wall_measured_min']}m completed")
+        basis.append(wall_for(measured)["phase"])
         if measured.get("killed_at_wall_min"):
-            basis.append(f"killed at {measured['killed_at_wall_min']}m")
-        if measured.get("unmeasured"):
-            basis.append("UNMEASURED — carried forward")
-        rows.append(f"{stage:<12} {caps['turns']:>5}  {caps['wall_min']:>4}  "
+            basis.append(f"was killed at {measured['killed_at_wall_min']}m")
+        rows.append(f"{stage:<12} {caps['turns']:>5} {caps['wall_min']:>5}  "
                     + ", ".join(basis))
     return "\n".join(rows)
 

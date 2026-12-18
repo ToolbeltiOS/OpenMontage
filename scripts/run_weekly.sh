@@ -125,21 +125,47 @@ MAX_RESUMES="${MAX_RESUMES:-6}"
 #: film stalled nineteen days behind a script stage that was CONVERGING when
 #: the wall cap took it.
 #:
-#: Every number below is 1.5 x the longest COMPLETED run of that stage, and
-#: never below the longest run that was killed at a wall cap. The
-#: measurements and where each came from are in config/stage_caps.json;
+#: THE RULE IS IN TWO PHASES — owner's revision, 2026-12-17, the same day:
+#:
+#:   2 x the longest COMPLETED run, never below the cap already in force,
+#:   UNTIL the stage has three completed samples — then 1.5 x the largest
+#:   of those, with no floor.
+#:
+#: One or two samples cannot tell a slow stage from a stuck one, so the
+#: provisional cap is generous and only ever rises; three samples can, so
+#: the settled cap is tight and is allowed to fall. The floor is what stops
+#: a cap ratcheting DOWN on a single short run, which is how a runaway stop
+#: turns back into a budget.
+#:
+#: WHERE EACH NUMBER COMES FROM, after the 2026-12-17 rehearsal:
+#:
+#:   stage       cap  samples  from
+#:   research     40  2        2 x 19m17s
+#:   proposal     20  2        2 x 9m59s
+#:   script      110  2        2 x 55m (the Hiroshima script)
+#:   scene_plan   45  1        2 x 21m46s — it was KILLED at 35 this run
+#:   assets      115  3        1.5 x 1h14m — the only SETTLED cap
+#:   edit         75  1        2 x 36m58s
+#:   notes         5  1        2 x 52s — a stop where there was none
+#:
+#: THE OLD KILLED-AT-WALL FLOOR IS GONE, subsumed: a stage can only be
+#: killed AT its cap, so the cap in force is already that figure.
+#:
+#: The measurements and where each came from are in config/stage_caps.json;
 #: lib/stage_caps.py does the arithmetic; and
 #: tests/automation/test_caps_are_measured.py refuses a default here that
 #: does not equal the derivation. Change the measurement, not the number.
 #:
-#: A stage with no entry is not wall-capped — `notes` is the only one,
-#: because it edits one file.
-WALL_RESEARCH="${WALL_RESEARCH:-20}"
-WALL_PROPOSAL="${WALL_PROPOSAL:-15}"
-WALL_SCRIPT="${WALL_SCRIPT:-90}"
-WALL_SCENE_PLAN="${WALL_SCENE_PLAN:-35}"
-WALL_ASSETS="${WALL_ASSETS:-90}"
-WALL_EDIT="${WALL_EDIT:-40}"
+#: EVERY MODEL STAGE IS NOW WALL-CAPPED. `notes` was the exception because
+#: it edits one file; the rehearsal measured it at 52 seconds, and a notes
+#: stage that hangs holds the whole film behind the script gate.
+WALL_RESEARCH="${WALL_RESEARCH:-40}"
+WALL_PROPOSAL="${WALL_PROPOSAL:-20}"
+WALL_SCRIPT="${WALL_SCRIPT:-110}"
+WALL_SCENE_PLAN="${WALL_SCENE_PLAN:-45}"
+WALL_ASSETS="${WALL_ASSETS:-115}"
+WALL_EDIT="${WALL_EDIT:-75}"
+WALL_NOTES="${WALL_NOTES:-5}"
 
 #: HOW MANY TURNS EACH MODEL STAGE MAY TAKE. A `claude -p` stage pays for
 #: its whole context on every turn, so its cost is the context size times
@@ -301,16 +327,27 @@ WALL_EDIT="${WALL_EDIT:-40}"
 # scene_plan on exactly 55 against 55, and the edit stage was KILLED at 82
 # against 81 with a decision artifact that validated.
 #
-# THE UNIT MATTERS. These are CLI turns — `num_turns` in the result record —
-# not transcript turns, which run 1.6 to 2.0 times higher. A cap derived
-# from a transcript count is double the cap anybody meant.
-TURNS_RESEARCH="${TURNS_RESEARCH:-136}"
-TURNS_PROPOSAL="${TURNS_PROPOSAL:-60}"
+# THE UNIT MATTERS, AND THE RUN LOG PRINTS THE OTHER ONE. These are CLI
+# turns — `num_turns` in the result record — not transcript turns, which run
+# 1.6 to 2.0 times higher. The `usage:` line in this log prints the
+# TRANSCRIPT figure first because that is the one that explains the bill:
+# the 2026-12-17 rehearsal reads "edit, 36m58s wall, 339 turns" for a stage
+# whose num_turns was 159 against a cap of 264. Reading that line as the cap
+# unit would derive a cap of 678 from a stage that used 159, so the line now
+# names both and config/stage_caps.json records only the CLI figure.
+#
+# AFTER THE 2026-12-17 REHEARSAL: research completed at 75, proposal at 49
+# (the closest any stage came to its cap), script at 79, assets at 43 — the
+# first assets turn figure that has ever existed — edit at 159 and notes at
+# 11. scene_plan gives no figure: it was killed at its 35-minute wall cap
+# and left a 0-byte record.
+TURNS_RESEARCH="${TURNS_RESEARCH:-150}"
+TURNS_PROPOSAL="${TURNS_PROPOSAL:-98}"
 TURNS_SCRIPT="${TURNS_SCRIPT:-172}"
 TURNS_SCENE_PLAN="${TURNS_SCENE_PLAN:-112}"
 TURNS_ASSETS="${TURNS_ASSETS:-90}"
-TURNS_EDIT="${TURNS_EDIT:-264}"
-TURNS_NOTES="${TURNS_NOTES:-15}"
+TURNS_EDIT="${TURNS_EDIT:-318}"
+TURNS_NOTES="${TURNS_NOTES:-22}"
 
 #: How long the non-agent waiter gives the picture before it reports that
 #: the render is still going. It does NOT kill it: a render killed near the
@@ -1898,6 +1935,37 @@ first two are the ones this rule exists to stop.
 
 Write the checkpoint and STOP. Do not write a proposal and do not write a
 word of script."
+
+# ── every source_url, resolved — A RUNNER STEP, NOT THE STAGE'S WORK ─────
+#
+# THE LEXICON LESSON, APPLIED A SECOND TIME. Checking a list of URLs is
+# deterministic work with no judgement in it, and the 2026-11-11 research
+# stage spent two of its turns — on a cap with one turn of margin — being
+# DENIED `curl` twice while trying to do it in the shell. An allow-listed
+# `curl` is an allow-listed arbitrary fetch, so the denial was right and the
+# work was in the wrong place.
+#
+# NOT FATAL, for the same reason the lexicon is not: a dead source_url is a
+# source problem and the fix is a different source, which is a judgement. It
+# is reported loudly to somebody who is about to be asked for a gate reply
+# anyway, and the film carries on. The research director no longer asks for
+# it; see skills/.../research-director.md.
+if [[ "$SMOKE" != "1" && "$DRY_RUN" != "1" ]]; then
+  say "checking every source_url resolves"
+  if ! runner_step check_urls nonfatal \
+        "$PY" "$REPO/scripts/check_urls.py" --project "$SLUG"; then
+    notify "<b>the brief has source URLs that do not resolve</b>
+film: $SLUG
+
+<pre>$(grep -vE '^(ok|  ok) ' "$LOGDIR/check_urls.log" | head -12)</pre>
+
+The film CARRIES ON. A dead source_url is a claim that cannot be defended at
+the fact gate, and the fix is a different source rather than a retry, so it
+is a judgement and not the runner's to make.
+
+projects/$SLUG/artifacts/research_brief.json has the rest."
+  fi
+fi
 
 # ── the angle, or the next topic ─────────────────────────────────────────
 if [[ "$SMOKE" == "1" || "$DRY_RUN" == "1" ]]; then

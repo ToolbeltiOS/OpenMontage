@@ -319,7 +319,18 @@ def line(row: dict) -> str:
         bits.append(f"attempt {row['attempt']}")
     bits.append(f"{row['wall']} wall")
     if row["turns"] is not None:
-        bits.append(f"{row['turns']} turns")
+        # BOTH COUNTERS, ALWAYS, WHEN THEY DISAGREE. `turns` is the
+        # transcript count, which is the one that explains the bill;
+        # `turns_reported` is `num_turns`, which is the ONLY one --max-turns
+        # measures. On 2026-12-17 this line read "edit, 36m58s wall, 339
+        # turns" for a stage whose num_turns was 159 against a cap of 264,
+        # and the next morning a cap was nearly derived from the 339.
+        if (row.get("turns_reported") is not None
+                and row["turns_reported"] != row["turns"]):
+            bits.append(f"{row['turns']} turns "
+                        f"({row['turns_reported']} against the cap)")
+        else:
+            bits.append(f"{row['turns']} turns")
     if row["cost_usd"] is not None:
         bits.append(f"${row['cost_usd']:.2f}")
     if row["output_tokens"] is not None:
@@ -334,6 +345,44 @@ def line(row: dict) -> str:
     if row["is_error"]:
         bits.append(f"ERROR ({row.get('api_error') or row.get('subtype')})")
     return "usage: " + ", ".join(bits)
+
+
+#: How much of a denied command goes in the run log. A denied `Bash` can
+#: carry a 2 KB heredoc, and the point is to recognise the command, not to
+#: reproduce it.
+DENIAL_WIDTH = 220
+
+
+def denial_lines(blob: dict) -> list[str]:
+    """Every denied tool call, with the command it was denied for.
+
+    A COUNT IS NOT A FINDING. The run log used to say "7 DENIED" and stop,
+    and the detail went only to the ledger and the report — so the three
+    `curl` denials that cost the 2026-11-11 research stage two turns of a
+    cap with one turn of margin were invisible until somebody opened a JSON
+    file a month later. Across the 2026-12-17 rehearsal there were 17
+    denials in five stages, and every one of them is a stage asking for
+    something the runner should either be doing for it or refusing on
+    purpose. Both of those are findings and both are now in the log.
+    """
+    out = []
+    for denial in blob.get("permission_denials") or []:
+        if not isinstance(denial, dict):
+            out.append(f"  DENIED  {str(denial)[:DENIAL_WIDTH]}")
+            continue
+        name = denial.get("tool_name") or "(unnamed tool)"
+        got = denial.get("tool_input") or {}
+        if isinstance(got, dict):
+            what = (got.get("command") or got.get("file_path")
+                    or got.get("url") or got.get("pattern")
+                    or got.get("path") or json.dumps(got, sort_keys=True))
+        else:
+            what = str(got)
+        what = " ".join(str(what).split())
+        if len(what) > DENIAL_WIDTH:
+            what = what[:DENIAL_WIDTH - 1] + "\u2026"
+        out.append(f"  DENIED  {name}: {what}")
+    return out
 
 
 def report_text(blob: dict, row: dict) -> str:
@@ -394,10 +443,7 @@ def report_text(blob: dict, row: dict) -> str:
     denials = blob.get("permission_denials") or []
     if denials:
         lines.append(f"  denied     {len(denials)} permission request(s)")
-        for denial in denials[:5]:
-            name = (denial.get("tool_name") if isinstance(denial, dict)
-                    else str(denial))
-            lines.append(f"               {name}")
+        lines += denial_lines(blob)
     errors = blob.get("errors") or []
     if errors:
         lines.append(f"  errors     {len(errors)}")
@@ -453,6 +499,10 @@ def main() -> int:
             f"session {session or '(unnamed)'} — there are no figures for "
             f"this stage, not low ones")
     print(line(row))
+    # THE RUN LOG NAMES THE TOOL AND THE COMMAND, not just the count —
+    # owner's ruling 2026-12-17. See denial_lines().
+    for denied in denial_lines(blob):
+        print(denied)
 
     if args.ledger:
         with open(args.ledger, "a", encoding="utf-8") as fh:

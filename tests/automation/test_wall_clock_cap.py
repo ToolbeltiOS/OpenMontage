@@ -185,11 +185,16 @@ class TestTheCaps:
         flat = " ".join(runner.replace("#:", " ").split())
         assert "kept only as a runaway stop" in flat
 
-    def test_a_stage_with_no_entry_is_not_wall_capped(self, runner):
-        """`notes` edits one file. A cap it cannot plausibly hit is noise."""
-        assert "WALL_NOTES" not in runner
+    def test_every_model_stage_is_wall_capped_now(self, runner):
+        """`notes` WAS the exception, because it edits one file, and a cap it
+        could not plausibly hit was noise. The 2026-12-17 rehearsal was the
+        first run ever to invoke it — 52 seconds — so it is no longer a stage
+        with no measurement, and a notes stage that hangs holds the whole
+        film behind the script gate, which the other stages' caps exist to
+        prevent. Five minutes is 2 x its only sample, rounded up."""
+        assert 'WALL_NOTES="${WALL_NOTES:-5}"' in runner
         flat = " ".join(runner.replace("#:", " ").split())
-        assert "not wall-capped" in flat
+        assert "EVERY MODEL STAGE IS NOW WALL-CAPPED" in flat
 
 
 class TestTheWatchdogItself:
