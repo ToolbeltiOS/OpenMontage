@@ -75,6 +75,12 @@ DRY_RUN=0
 PREFLIGHT=0
 REMIND=0
 GATE_HOURS="${GATE_HOURS:-12}"
+#: The names gate's window. The same length as the illustration gate's and
+#: for the same reason: it never blocks, so the window is how long an answer
+#: is useful for rather than how long the film waits. Synthesis is hours
+#: after the script gate, so a reply inside this window still lands in time.
+NAMES_GATE_HOURS="${NAMES_GATE_HOURS:-2}"
+
 #: The illustration gate's window. Shorter than the script gate's because
 #: nothing waits on it: at the end of it the unanswered pictures fall back
 #: and the film renders.
@@ -2385,6 +2391,24 @@ a judgement rather than a measurement.
 projects/$SLUG/artifacts/lexicon.json has what it did resolve."
   fi
   say "$(grep -E 'respelled|read correctly' "$LOGDIR/lexicon.log" | tail -1)"
+
+  # ── 3b. the names gate — one audio file, one verdict per name ───────────
+  #
+  # SAME SHAPE AS THE ILLUSTRATION GATE, for the same reason: a question
+  # about a sound can only be answered by an ear, and nothing in the
+  # pipeline has one. On 2026-12-16 the owner ruled on eleven bakumatsu
+  # names by hand and had to record the verdicts as "phonetic judgement,
+  # not ear" because there was no way to hear them.
+  #
+  # IT NEVER BLOCKS. Silence takes the closest readback — which is what
+  # every film before this gate shipped with — and records that nobody
+  # listened. It runs here, right after the gate reply, because that is the
+  # one moment in the week somebody is known to be awake; synthesis is
+  # hours away, so a late answer still lands in time.
+  runner_step names_gate nonfatal \
+    "$PY" "$REPO/scripts/names_gate.py" --project "$SLUG" \
+    --hours "$NAMES_GATE_HOURS" \
+    || say "         every name takes its closest readback, unheard"
 fi
 
 # ── 4. the film, one capped stage at a time ──────────────────────────────

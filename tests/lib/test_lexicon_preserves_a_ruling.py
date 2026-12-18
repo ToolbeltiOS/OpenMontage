@@ -47,13 +47,22 @@ RULED = {
 }
 VERIFIED = "phonetic judgement, not ear"
 
-#: What a fresh probe would hear for each, if it were allowed to run. Every
-#: one of these is "misheard" against its name, so an unguarded re-run puts
-#: all ten back into `unresolved` and drops the entries.
+#: What a fresh probe would hear for each, if it were allowed to run. None
+#: of them classifies CLEAN against its name, so an unguarded re-run writes
+#: no entry for any of them and the ruling is lost.
+#:
+#: KIDO'S STRING IS THE ONE THAT WAS ACTUALLY MEASURED. It read "The name is
+#: Kaido." here until 2026-12-17 — an invented reading, in a fixture whose
+#: header calls itself hypothetical — and the lexicon artifact records the
+#: real one as "The name is Keto." (ratio 0.5). The invented one is a single
+#: inserted vowel, which is the one short-name case nothing structural can
+#: decide, so it classifies UNCERTAIN under the short-name rule and this
+#: file was the only thing asserting otherwise. A test fixture is not
+#: evidence; the artifact is.
 WOULD_HEAR = {
     "Ansei": "The name is Anse.", "Enomoto": "The name is in a Moto.",
     "Ezo": "The name is Azo.", "Iemochi": "The name is Imachi.",
-    "Imai": "The name is Amai.", "Kido": "The name is Kaido.",
+    "Imai": "The name is Amai.", "Kido": "The name is Keto.",
     "Nakaoka": "The name is Nakeyokka.", "Naosuke": "The name is Naya Sukh.",
     "Shoin": "The name is Shine.", "Takeaki": "The name is Tay Kaki.",
     "nai": "The name is Nye.",
@@ -198,10 +207,14 @@ class TestTheControl:
     DAMAGE is still reachable, so they fail if the fixture stops
     reproducing the conditions rather than if the fix stops working."""
 
-    def test_a_fresh_probe_really_does_mishear_every_one(self):
+    def test_a_fresh_probe_gets_none_of_them_right(self):
+        """NOT "every one is misheard" — "none is clean". The difference is
+        the point: a reading that is UNCERTAIN also writes no entry, and
+        pinning the stronger verdict made this file the only thing asserting
+        that an invented transcript was a mishearing."""
         import narration_lexicon as NL
         for word in RULED:
-            assert NL.classify(word, WOULD_HEAR[word]) == "misheard", word
+            assert NL.classify(word, WOULD_HEAR[word]) != "clean", word
 
     def test_and_so_an_unguarded_build_writes_no_entry_for_them(self):
         """`NL.build` on its own — the thing the old code wrote straight to
@@ -213,4 +226,5 @@ class TestTheControl:
             transcribe=lambda tag: WOULD_HEAR[
                 next(w for w in RULED if f"_{w}" in f"_{tag}")])
         assert out["entries"] == []
-        assert {r["word"] for r in out["unresolved"]} == set(RULED)
+        assert {r["word"] for r in out["unresolved"]} | \
+            {r["word"] for r in out["uncertain"]} == set(RULED)
